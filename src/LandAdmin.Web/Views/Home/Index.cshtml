@@ -1,0 +1,79 @@
+@model HomeViewModel
+@{ ViewData["Title"] = "Home"; }
+
+<h1 class="h3 mb-3">Welcome, @Model.User.FullName.Split(' ')[0]</h1>
+
+@if (Model.User.PhoneNumber is not null && !Model.User.PhoneConfirmed)
+{
+    <div class="card phone-prompt mb-4">
+        <div class="card-body d-flex flex-wrap align-items-center gap-3">
+            <div class="flex-grow-1">
+                <div class="fw-semibold">Confirm your phone number</div>
+                <div class="small muted">Payment receipts and allocation alerts go to this number.</div>
+            </div>
+            <a class="btn btn-brand" asp-controller="Account" asp-action="VerifyPhone">Confirm</a>
+        </div>
+    </div>
+}
+
+@if (Model.Workspaces.Count > 0)
+{
+    <h2 class="h6 text-uppercase muted mb-2">Workspace</h2>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        @foreach (var w in Model.Workspaces)
+        {
+            var selected = w.Tenant.Slug == Model.Current?.Tenant.Slug;
+            <form asp-action="Select" method="post" class="m-0">
+                <input type="hidden" name="slug" value="@w.Tenant.Slug" />
+                <button type="submit" class="btn @(selected ? "btn-brand" : "btn-outline-secondary")" aria-pressed="@(selected ? "true" : "false")">@w.Tenant.Name</button>
+            </form>
+        }
+    </div>
+
+    @if (Model.Current is { } current)
+    {
+        <div class="card mb-4">
+            <div class="card-body d-flex gap-3">
+                <partial name="_Seal" model="current.Tenant" />
+                <div>
+                    <div class="h4 mb-0">@current.Tenant.Name</div>
+                    <div class="muted mb-2">@(current.Tenant.Kind == "PrivateEstate" ? "Private estate" : "State ministry")</div>
+                    <p class="mb-2">@current.Tenant.Branding.Tagline</p>
+                    @foreach (var r in current.Roles)
+                    {
+                        <span class="badge rounded-pill text-bg-light border role-chip me-1">@RoleLabels.For(r)</span>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+}
+else
+{
+    <p>You have not joined a ministry or estate yet. Join one below to search its land, apply and pay, or buy a plot.</p>
+}
+
+@if (Model.OtherTenants.Count > 0)
+{
+    <h2 class="h5 mt-4 mb-3">Join a ministry or estate</h2>
+    <div class="row g-3">
+        @foreach (var t in Model.OtherTenants)
+        {
+            <div class="col-md-6">
+                <div class="card h-100">
+                    <div class="card-body d-flex align-items-center gap-3">
+                        <partial name="_Seal" model="t" />
+                        <div class="flex-grow-1">
+                            <div class="fw-semibold">@t.Name</div>
+                            <div class="small muted">@(t.Kind == "PrivateEstate" ? "Private estate" : "State ministry") · @t.Branding.Tagline</div>
+                        </div>
+                        <form asp-action="Join" method="post" class="m-0">
+                            <input type="hidden" name="slug" value="@t.Slug" />
+                            <button type="submit" class="btn btn-outline-brand">Join</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

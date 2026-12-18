@@ -1,0 +1,28 @@
+@model IReadOnlyList<TenantDto>
+@{ ViewData["Title"] = "Land services"; }
+
+<section class="py-4">
+    <h1 class="display-6 mb-2">Land services in one place</h1>
+    <p class="lead muted mb-4">Search land, apply for a Certificate of Occupancy, buy a plot in a registered estate and track every payment.</p>
+    <a class="btn btn-brand btn-lg me-2" asp-controller="Account" asp-action="Register">Create an account</a>
+    <a class="btn btn-outline-brand btn-lg" asp-controller="Account" asp-action="Login">Sign in</a>
+</section>
+
+<h2 class="h4 mt-4 mb-3">Ministries and estates on the platform</h2>
+<div class="row g-3">
+    @foreach (var t in Model)
+    {
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body d-flex gap-3">
+                    <partial name="_Seal" model="t" />
+                    <div>
+                        <div class="fw-semibold">@t.Name</div>
+                        <div class="small muted mb-1">@(t.Kind == "PrivateEstate" ? "Private estate" : "State ministry")</div>
+                        <div class="small">@t.Branding.Tagline</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
