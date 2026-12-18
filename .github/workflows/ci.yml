@@ -34,7 +34,7 @@ jobs:
           path: "**/TestResults/*.trx"
 
   app:
-    name: Mobile app (Flutter: tests, Android)
+    name: "Mobile app (Flutter: tests, Android)"
     runs-on: ubuntu-latest
     defaults:
       run:
