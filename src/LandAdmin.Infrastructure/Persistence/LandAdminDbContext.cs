@@ -30,7 +30,6 @@ public sealed class LandAdminDbContext(DbContextOptions<LandAdminDbContext> opti
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
-        builder.HasPostgresExtension("postgis");
         builder.ApplyConfigurationsFromAssembly(typeof(LandAdminDbContext).Assembly);
 
         foreach (var entityType in builder.Model.GetEntityTypes())

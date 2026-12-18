@@ -63,7 +63,7 @@ internal static class AuthEndpoints
     private static async Task<IResult> Login(LoginRequest req, UserManager<AppUser> users, TokenService tokens, CancellationToken ct)
     {
         var user = string.IsNullOrWhiteSpace(req.Email) ? null : await users.FindByEmailAsync(req.Email.Trim());
-        if (user is null) return Results.Unauthorized();
+        if (user is null) return WrongCredentials();
 
         if (await users.IsLockedOutAsync(user))
             return Results.Problem(statusCode: StatusCodes.Status423Locked, title: "Account locked",
@@ -72,12 +72,15 @@ internal static class AuthEndpoints
         if (!await users.CheckPasswordAsync(user, req.Password ?? ""))
         {
             await users.AccessFailedAsync(user);
-            return Results.Unauthorized();
+            return WrongCredentials();
         }
 
         await users.ResetAccessFailedCountAsync(user);
         return Results.Ok(await tokens.IssueAsync(user, ct));
     }
+
+    private static IResult WrongCredentials() => Results.Problem(statusCode: StatusCodes.Status401Unauthorized,
+        title: "Sign-in failed", detail: "That email and password do not match an account.");
 
     private static async Task<IResult> Refresh(RefreshRequest req, TokenService tokens, CancellationToken ct)
     {

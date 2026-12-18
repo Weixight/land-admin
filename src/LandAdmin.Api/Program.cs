@@ -51,6 +51,17 @@ builder.Services.AddRateLimiter(o =>
         }));
 });
 
+// The Flutter web build calls the API from the browser, so its origin must be allowed.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
+{
+    if (builder.Environment.IsDevelopment())
+        p.SetIsOriginAllowed(origin => new Uri(origin).IsLoopback);
+    else
+        p.WithOrigins(allowedOrigins);
+    p.AllowAnyHeader().AllowAnyMethod();
+}));
+
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 
@@ -60,6 +71,7 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 
+app.UseCors();
 app.UseAuthentication();
 app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseRateLimiter();

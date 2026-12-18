@@ -19,7 +19,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
 
         services.AddDbContext<LandAdminDbContext>(o => o
-            .UseNpgsql(connectionString, npgsql => npgsql.UseNetTopologySuite()));
+            .UseSqlServer(connectionString, sql => sql.UseNetTopologySuite().EnableRetryOnFailure()));
 
         services.AddIdentityCore<AppUser>(o =>
             {

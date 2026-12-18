@@ -7,17 +7,17 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Testcontainers.PostgreSql;
+using Testcontainers.MsSql;
 
 namespace LandAdmin.Api.Tests;
 
-/// <summary>Runs the real API against a throwaway PostgreSQL + PostGIS container.</summary>
+/// <summary>Runs the real API against a throwaway SQL Server 2022 container.</summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string AdminEmail = "platform@test.local";
     public const string AdminPassword = "PlatformPass1";
 
-    private readonly PostgreSqlContainer _db = new PostgreSqlBuilder("postgis/postgis:17-3.5").Build();
+    private readonly MsSqlContainer _db = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
 
     public CapturingSmsSender Sms { get; } = new();
 

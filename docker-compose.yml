@@ -1,19 +1,15 @@
-# Local services for development: PostgreSQL with PostGIS, and MinIO for document storage (used from phase 3).
+# Local services for development: SQL Server 2022 (with spatial types), and MinIO for document storage (used from phase 3).
 services:
   db:
-    image: postgis/postgis:17-3.5
+    image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
-      POSTGRES_DB: land_admin
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "LandAdmin_Dev1!"
+      MSSQL_PID: Developer
     ports:
-      - "5432:5432"
+      - "1433:1433"
     volumes:
-      - db-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d land_admin"]
-      interval: 5s
-      retries: 10
+      - db-data:/var/opt/mssql
 
   storage:
     image: minio/minio:latest

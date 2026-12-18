@@ -11,7 +11,7 @@ internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
     {
         b.Property(u => u.FullName).HasMaxLength(200).IsRequired();
         b.Property(u => u.KycStatus).HasConversion<string>().HasMaxLength(20);
-        b.HasIndex(u => u.PhoneNumber).IsUnique().HasFilter("\"PhoneNumber\" IS NOT NULL");
+        b.HasIndex(u => u.PhoneNumber).IsUnique().HasFilter("[PhoneNumber] IS NOT NULL");
     }
 }
 

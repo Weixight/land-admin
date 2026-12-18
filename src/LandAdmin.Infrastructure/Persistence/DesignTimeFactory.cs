@@ -10,7 +10,7 @@ internal sealed class DesignTimeFactory : IDesignTimeDbContextFactory<LandAdminD
     public LandAdminDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<LandAdminDbContext>()
-            .UseNpgsql("Host=localhost;Database=land_admin;Username=postgres;Password=postgres", o => o.UseNetTopologySuite())
+            .UseSqlServer("Server=localhost,1433;Database=LandAdmin;User Id=sa;Password=LandAdmin_Dev1!;TrustServerCertificate=True", o => o.UseNetTopologySuite())
             .Options;
         return new LandAdminDbContext(options, new TenantContext());
     }
