@@ -1,0 +1,64 @@
+@page "/login"
+@inject LandAdminApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>Sign in</PageTitle>
+
+<MudGrid Justify="Justify.Center" Class="mt-8">
+    <MudItem xs="12" sm="8" md="5">
+        <MudCard Elevation="1">
+            <MudCardContent>
+                <MudText Typo="Typo.h5" Class="mb-1">Staff sign in</MudText>
+                <MudText Typo="Typo.body2" Class="mb-4">For ministry and estate staff. Citizens and buyers use the mobile app.</MudText>
+
+                @if (_error is not null)
+                {
+                    <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+                }
+
+                <EditForm Model="_model" OnValidSubmit="SignIn">
+                    <MudTextField @bind-Value="_model.Email" Label="Email" InputType="InputType.Email" Required="true" Class="mb-3" />
+                    <MudTextField @bind-Value="_model.Password" Label="Password" InputType="InputType.Password" Required="true" Class="mb-4" />
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Disabled="_busy">
+                        @(_busy ? "Signing in..." : "Sign in")
+                    </MudButton>
+                </EditForm>
+            </MudCardContent>
+        </MudCard>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private readonly LoginModel _model = new();
+    private string? _error;
+    private bool _busy;
+
+    private async Task SignIn()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Api.LoginAsync(_model.Email, _model.Password);
+            Nav.NavigateTo("/");
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _error = "The land administration service cannot be reached. Try again shortly.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private sealed class LoginModel
+    {
+        public string Email { get; set; } = "";
+        public string Password { get; set; } = "";
+    }
+}

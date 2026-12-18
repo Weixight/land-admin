@@ -1,0 +1,69 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject ApiSession Session
+@inject LandAdminApiClient Api
+@inject NavigationManager Nav
+
+<MudThemeProvider Theme="_theme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="0" Color="Color.Primary">
+        <MudText Typo="Typo.h6" Class="brand">@(Session.Workspace?.Tenant.Branding.AppName ?? "LAND ADMINISTRATION")</MudText>
+        @if (Session.Workspace is { } ws)
+        {
+            <MudText Typo="Typo.body2" Class="ml-4 opacity-80">@ws.Tenant.Name</MudText>
+        }
+        <MudSpacer />
+        @if (Session.Auth is { } auth)
+        {
+            <MudText Typo="Typo.body2" Class="mr-2">@auth.User.FullName</MudText>
+            <MudButton Variant="Variant.Text" Color="Color.Inherit" OnClick="SignOut">Sign out</MudButton>
+        }
+    </MudAppBar>
+
+    @if (Session.IsSignedIn)
+    {
+        <MudDrawer Open="true" ClipMode="DrawerClipMode.Always" Elevation="0" Variant="DrawerVariant.Persistent">
+            <MudNavMenu>
+                <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.SwapHoriz">Workspaces</MudNavLink>
+                @if (Session.HasRole(RoleNames.Administrator))
+                {
+                    <MudNavLink Href="/members" Icon="@Icons.Material.Outlined.People">Team and roles</MudNavLink>
+                }
+            </MudNavMenu>
+        </MudDrawer>
+    }
+
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private MudTheme _theme = PortalTheme.For(null);
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+        _theme = PortalTheme.For(Session.Workspace?.Tenant.Branding.PrimaryColor);
+    }
+
+    private void OnSessionChanged()
+    {
+        _theme = PortalTheme.For(Session.Workspace?.Tenant.Branding.PrimaryColor);
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task SignOut()
+    {
+        await Api.LogoutAsync();
+        Nav.NavigateTo("/login");
+    }
+
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+}

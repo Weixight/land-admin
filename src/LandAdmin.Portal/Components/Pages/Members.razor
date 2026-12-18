@@ -1,0 +1,104 @@
+@page "/members"
+@inject LandAdminApiClient Api
+@inject ApiSession Session
+@inject ISnackbar Snackbar
+
+<PageTitle>Team and roles</PageTitle>
+
+<RequireSignIn>
+    @if (Session.Workspace is null)
+    {
+        <MudAlert Severity="Severity.Info">Choose a workspace first.</MudAlert>
+    }
+    else
+    {
+        <MudText Typo="Typo.h4" Class="mb-1">Team and roles</MudText>
+        <MudText Typo="Typo.body1" Class="mb-6">Staff of @Session.Workspace.Tenant.Name and the roles they hold here. Every change is written to the audit trail.</MudText>
+
+        <MudPaper Class="pa-4 mb-6" Elevation="1">
+            <MudText Typo="Typo.h6" Class="mb-2">Give someone a role</MudText>
+            <MudStack Row="true" AlignItems="AlignItems.End" Wrap="Wrap.Wrap">
+                <MudTextField @bind-Value="_email" Label="Their account email" Style="min-width:280px" />
+                <MudSelect T="string" @bind-Value="_role" Label="Role" Style="min-width:200px">
+                    @foreach (var r in StaffRoles)
+                    {
+                        <MudSelectItem T="string" Value="r">@r</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Grant" Disabled="_busy">Grant role</MudButton>
+            </MudStack>
+        </MudPaper>
+
+        @if (_members is null)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        }
+        else
+        {
+            <MudTable Items="_members" Elevation="1" Dense="true" Hover="true">
+                <HeaderContent>
+                    <MudTh>Name</MudTh>
+                    <MudTh>Email</MudTh>
+                    <MudTh>Roles</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd>@context.FullName</MudTd>
+                    <MudTd>@context.Email</MudTd>
+                    <MudTd>
+                        @foreach (var role in context.Roles)
+                        {
+                            var member = context;
+                            <MudChip T="string" Size="Size.Small" OnClose="() => Revoke(member, role)">@role</MudChip>
+                        }
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+    }
+</RequireSignIn>
+
+@code {
+    private static readonly string[] StaffRoles =
+    [
+        RoleNames.SurveyOfficer, RoleNames.GisOfficer, RoleNames.EstateManager, RoleNames.Approver, RoleNames.Administrator,
+    ];
+
+    private List<MemberDto>? _members;
+    private string _email = "";
+    private string _role = RoleNames.SurveyOfficer;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => Load();
+
+    private async Task Load()
+    {
+        if (Session.Workspace is null) return;
+        try { _members = await Api.MembersAsync(); }
+        catch (ApiException e) { Snackbar.Add(e.Message, Severity.Error); _members = []; }
+    }
+
+    private async Task Grant()
+    {
+        _busy = true;
+        try
+        {
+            await Api.GrantRoleAsync(_email.Trim(), _role);
+            Snackbar.Add($"{_role} granted to {_email}.", Severity.Success);
+            _email = "";
+            await Load();
+        }
+        catch (ApiException e) { Snackbar.Add(e.Message, Severity.Error); }
+        finally { _busy = false; }
+    }
+
+    private async Task Revoke(MemberDto member, string role)
+    {
+        try
+        {
+            await Api.RevokeRoleAsync(member.UserId, role);
+            Snackbar.Add($"{role} removed from {member.FullName}.", Severity.Info);
+            await Load();
+        }
+        catch (ApiException e) { Snackbar.Add(e.Message, Severity.Error); }
+    }
+}

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:LandAdmin.Mobile.ViewModels"
+             xmlns:c="clr-namespace:LandAdmin.Contracts;assembly=LandAdmin.Contracts"
+             x:Class="LandAdmin.Mobile.Pages.HomePage"
+             x:DataType="vm:HomeViewModel">
+    <RefreshView Command="{Binding LoadCommand}" IsRefreshing="{Binding IsBusy}">
+        <ScrollView>
+            <VerticalStackLayout Padding="20,32,20,24" Spacing="16">
+
+                <Grid ColumnDefinitions="*,Auto">
+                    <Label Text="{Binding Greeting}" Style="{StaticResource Title}" />
+                    <Button Grid.Column="1" Text="Sign out" Style="{StaticResource Secondary}" Command="{Binding SignOutCommand}" />
+                </Grid>
+
+                <Border Style="{StaticResource Card}" IsVisible="{Binding PhoneUnconfirmed}" Stroke="{StaticResource BeaconGold}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Confirm your phone number to receive payment receipts and allocation alerts." />
+                        <Button Text="Confirm phone" Command="{Binding ConfirmPhoneCommand}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Label Text="{Binding Error}" IsVisible="{Binding HasError}" Style="{StaticResource Error}" />
+
+                <!-- Workspace switch: the state ministry, or an estate the person buys from. -->
+                <Label Text="Workspace" FontAttributes="Bold" />
+                <CollectionView ItemsSource="{Binding Workspaces}" SelectionMode="None" HeightRequest="56">
+                    <CollectionView.ItemsLayout>
+                        <LinearItemsLayout Orientation="Horizontal" ItemSpacing="8" />
+                    </CollectionView.ItemsLayout>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="c:WorkspaceDto">
+                            <Button Text="{Binding Tenant.Name}"
+                                    Style="{StaticResource Secondary}"
+                                    Command="{Binding Source={RelativeSource AncestorType={x:Type vm:HomeViewModel}}, Path=SelectCommand, x:DataType=vm:HomeViewModel}"
+                                    CommandParameter="{Binding .}" />
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+
+                <Border Style="{StaticResource Card}" IsVisible="{Binding HasWorkspace}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="{Binding Current.Tenant.Branding.AppName}" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource Primary}" CharacterSpacing="2" />
+                        <Label Text="{Binding Current.Tenant.Name}" FontSize="20" FontAttributes="Bold" />
+                        <Label Text="{Binding WorkspaceKind}" Style="{StaticResource Subtle}" />
+                        <Label Text="{Binding Current.Tenant.Branding.Tagline}" />
+                        <Label Text="{Binding RolesText}" Style="{StaticResource Subtle}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Label Text="Join a ministry or estate" FontAttributes="Bold" Margin="0,8,0,0" />
+                <Label Text="Join to search its land, apply and pay, or buy a plot." Style="{StaticResource Subtle}" />
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding OtherTenants}" Spacing="8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="c:TenantDto">
+                            <Border Style="{StaticResource Card}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <VerticalStackLayout>
+                                        <Label Text="{Binding Name}" FontAttributes="Bold" />
+                                        <Label Text="{Binding Branding.Tagline}" Style="{StaticResource Subtle}" />
+                                    </VerticalStackLayout>
+                                    <Button Grid.Column="1" Text="Join" VerticalOptions="Center"
+                                            Command="{Binding Source={RelativeSource AncestorType={x:Type vm:HomeViewModel}}, Path=JoinCommand, x:DataType=vm:HomeViewModel}"
+                                            CommandParameter="{Binding .}" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+
+            </VerticalStackLayout>
+        </ScrollView>
+    </RefreshView>
+</ContentPage>

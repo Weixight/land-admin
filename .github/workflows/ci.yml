@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: API, portal and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore LandAdmin.Server.slnf
+      - name: Build
+        run: dotnet build LandAdmin.Server.slnf --no-restore -c Release
+      - name: Check the model has no pending migration
+        run: |
+          dotnet tool install --global dotnet-ef --version 10.0.16
+          dotnet ef migrations has-pending-model-changes -p src/LandAdmin.Infrastructure -s src/LandAdmin.Api --no-build -c Release
+      - name: Test (uses Docker for PostgreSQL + PostGIS)
+        run: dotnet test LandAdmin.Server.slnf --no-build -c Release --logger "trx;LogFileName=results.trx"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: "**/TestResults/*.trx"
+
+  mobile-android:
+    name: Mobile app (Android)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: "21"
+      - name: Install the MAUI Android workload
+        run: dotnet workload install maui-android
+      - name: Build
+        run: dotnet build src/LandAdmin.Mobile/LandAdmin.Mobile.csproj -f net10.0-android -c Debug

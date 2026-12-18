@@ -1,0 +1,8 @@
+html, body {
+    font-family: Inter, system-ui, sans-serif;
+}
+
+.brand {
+    font-family: "Space Grotesk", Inter, sans-serif;
+    letter-spacing: 0.04em;
+}

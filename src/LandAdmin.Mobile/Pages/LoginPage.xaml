@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:LandAdmin.Mobile.ViewModels"
+             x:Class="LandAdmin.Mobile.Pages.LoginPage"
+             x:DataType="vm:LoginViewModel">
+    <ScrollView>
+        <VerticalStackLayout Padding="24,48,24,24" Spacing="16">
+            <Label Text="LAND ADMIN" FontSize="14" FontAttributes="Bold" TextColor="{DynamicResource Primary}" CharacterSpacing="2" />
+            <Label Text="Sign in" Style="{StaticResource Title}" />
+            <Label Text="Search land, apply for a C of O, buy an estate plot and track every payment." Style="{StaticResource Subtle}" />
+
+            <Entry Placeholder="Email" Keyboard="Email" Text="{Binding Email}" ReturnType="Next" />
+            <Entry Placeholder="Password" IsPassword="True" Text="{Binding Password}" ReturnCommand="{Binding SignInCommand}" />
+
+            <Label Text="{Binding Error}" IsVisible="{Binding HasError}" Style="{StaticResource Error}" />
+
+            <Button Text="Sign in" Command="{Binding SignInCommand}" IsEnabled="{Binding IsNotBusy}" />
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" Color="{DynamicResource Primary}" />
+            <Button Text="Create an account" Style="{StaticResource Secondary}" Command="{Binding CreateAccountCommand}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

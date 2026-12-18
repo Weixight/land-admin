@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MudBlazor" Version="9.16.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\LandAdmin.Contracts\LandAdmin.Contracts.csproj" />
+    <ProjectReference Include="..\LandAdmin.Client\LandAdmin.Client.csproj" />
+  </ItemGroup>
+</Project>

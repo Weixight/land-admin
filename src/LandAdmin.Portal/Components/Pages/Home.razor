@@ -1,0 +1,77 @@
+@page "/"
+@inject LandAdminApiClient Api
+@inject ApiSession Session
+
+<PageTitle>Workspaces</PageTitle>
+
+<RequireSignIn>
+    <MudText Typo="Typo.h4" Class="mb-1">Workspaces</MudText>
+    <MudText Typo="Typo.body1" Class="mb-6">Choose the ministry or estate you are working for. Your roles differ in each.</MudText>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
+    }
+
+    @if (_workspaces is null)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else if (_workspaces.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info">You are not a member of any ministry or estate yet. Ask an administrator to add you.</MudAlert>
+    }
+    else
+    {
+        <MudGrid>
+            @foreach (var ws in _workspaces)
+            {
+                var selected = Session.TenantSlug == ws.Tenant.Slug;
+                <MudItem xs="12" sm="6" md="4">
+                    <MudCard Elevation="@(selected ? 4 : 1)" Outlined="@selected">
+                        <MudCardHeader>
+                            <CardHeaderAvatar>
+                                <MudAvatar Style="@($"background:{ws.Tenant.Branding.PrimaryColor};color:white")">@ws.Tenant.Branding.Seal</MudAvatar>
+                            </CardHeaderAvatar>
+                            <CardHeaderContent>
+                                <MudText Typo="Typo.h6">@ws.Tenant.Name</MudText>
+                                <MudText Typo="Typo.body2">@(ws.Tenant.Kind == "StateMinistry" ? "State ministry" : "Private estate")</MudText>
+                            </CardHeaderContent>
+                        </MudCardHeader>
+                        <MudCardContent>
+                            @foreach (var role in ws.Roles)
+                            {
+                                <MudChip T="string" Size="Size.Small">@role</MudChip>
+                            }
+                        </MudCardContent>
+                        <MudCardActions>
+                            <MudButton Variant="@(selected ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" OnClick="() => Session.SelectWorkspace(ws)">
+                                @(selected ? "Working here" : "Work here")
+                            </MudButton>
+                        </MudCardActions>
+                    </MudCard>
+                </MudItem>
+            }
+        </MudGrid>
+    }
+</RequireSignIn>
+
+@code {
+    private List<WorkspaceDto>? _workspaces;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Session.IsSignedIn) return;
+        try
+        {
+            _workspaces = await Api.WorkspacesAsync();
+            if (Session.Workspace is null && _workspaces.Count == 1) Session.SelectWorkspace(_workspaces[0]);
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+            _workspaces = [];
+        }
+    }
+}
