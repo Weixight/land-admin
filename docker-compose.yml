@@ -1,0 +1,28 @@
+# Local services for development: SQL Server 2022 (with spatial types), and MinIO for document storage (used from phase 3).
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "LandAdmin_Dev1!"
+      MSSQL_PID: Developer
+    ports:
+      - "1433:1433"
+    volumes:
+      - db-data:/var/opt/mssql
+
+  storage:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: landadmin
+      MINIO_ROOT_PASSWORD: landadmin-dev-secret
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - storage-data:/data
+
+volumes:
+  db-data:
+  storage-data:

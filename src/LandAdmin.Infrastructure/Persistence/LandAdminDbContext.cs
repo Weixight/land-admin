@@ -1,0 +1,81 @@
+using System.Linq.Expressions;
+using LandAdmin.Domain.Audit;
+using LandAdmin.Domain.Common;
+using LandAdmin.Domain.Tenancy;
+using LandAdmin.Infrastructure.Identity;
+using LandAdmin.Infrastructure.Tenancy;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+
+namespace LandAdmin.Infrastructure.Persistence;
+
+public sealed class LandAdminDbContext(DbContextOptions<LandAdminDbContext> options, ITenantContext tenant)
+    : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options)
+{
+    public const string TenantFilter = "Tenant";
+
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<PhoneOtp> PhoneOtps => Set<PhoneOtp>();
+
+    /// <summary>
+    /// Read by the query filters on every query. With no tenant set, tenant-owned tables return
+    /// nothing: forgetting to set a tenant fails closed, never open.
+    /// </summary>
+    internal Guid CurrentTenantId => tenant.TenantId ?? Guid.Empty;
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+        builder.ApplyConfigurationsFromAssembly(typeof(LandAdminDbContext).Assembly);
+
+        foreach (var entityType in builder.Model.GetEntityTypes())
+        {
+            if (!typeof(ITenantOwned).IsAssignableFrom(entityType.ClrType) || entityType.BaseType is not null)
+                continue;
+
+            var e = Expression.Parameter(entityType.ClrType, "e");
+            var filter = Expression.Lambda(
+                Expression.Equal(
+                    Expression.Property(e, nameof(ITenantOwned.TenantId)),
+                    Expression.Property(Expression.Constant(this), nameof(CurrentTenantId))),
+                e);
+            builder.Entity(entityType.ClrType).HasQueryFilter(TenantFilter, filter);
+        }
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        GuardTenantWrites();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        GuardTenantWrites();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>Refuses to write a tenant-owned record into any tenant but the current one.</summary>
+    private void GuardTenantWrites()
+    {
+        foreach (var entry in ChangeTracker.Entries<ITenantOwned>())
+        {
+            if (entry.State is EntityState.Unchanged or EntityState.Detached) continue;
+            if (tenant.TenantId is null || entry.Entity.TenantId != tenant.TenantId)
+                throw new CrossTenantWriteException(entry.Entity.GetType().Name, entry.Entity.TenantId, tenant.TenantId);
+        }
+
+        foreach (var entry in ChangeTracker.Entries<AuditEntry>())
+        {
+            if (entry.State is EntityState.Modified or EntityState.Deleted)
+                throw new InvalidOperationException("Audit entries are append-only.");
+        }
+    }
+}
+
+public sealed class CrossTenantWriteException(string entity, Guid recordTenant, Guid? currentTenant)
+    : InvalidOperationException($"Refused to write {entity} for tenant {recordTenant} while working in tenant {currentTenant?.ToString() ?? "(none)"}.");
