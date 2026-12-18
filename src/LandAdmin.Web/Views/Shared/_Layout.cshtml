@@ -1,0 +1,71 @@
+@{
+    var session = ViewData[nameof(ApiSession)] as ApiSession;
+    var workspace = session?.Workspace;
+    var brandColor = workspace?.Tenant.Branding.PrimaryColor ?? "#0B6B3A";
+    var appName = workspace?.Tenant.Branding.AppName ?? "LAND ADMIN";
+    var signedIn = User.Identity?.IsAuthenticated == true;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · @appName</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <style>:root { --brand: @brandColor; }</style>
+</head>
+<body>
+    <header>
+        <nav class="navbar navbar-expand-sm navbar-dark brand-bar">
+            <div class="container">
+                <a class="navbar-brand brand-name" asp-controller="Home" asp-action="Index">@appName</a>
+                @if (workspace is not null)
+                {
+                    <span class="navbar-text text-white-50 d-none d-md-inline">@workspace.Tenant.Name</span>
+                }
+                <div class="ms-auto d-flex align-items-center gap-3">
+                    @if (signedIn)
+                    {
+                        @if (session?.HasRole(RoleNames.Administrator) == true)
+                        {
+                            <a class="nav-link text-white" asp-controller="Team" asp-action="Index">Team and roles</a>
+                        }
+                        <span class="text-white-50 d-none d-sm-inline">@User.Identity!.Name</span>
+                        <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                            <button type="submit" class="btn btn-sm btn-outline-light">Sign out</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <a class="nav-link text-white" asp-controller="Account" asp-action="Login">Sign in</a>
+                        <a class="btn btn-sm btn-light" asp-controller="Account" asp-action="Register">Create an account</a>
+                    }
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container py-4">
+        @if (TempData["Notice"] is string notice)
+        {
+            <div class="alert alert-success" role="status">@notice</div>
+        }
+        @if (TempData["Error"] is string error)
+        {
+            <div class="alert alert-danger" role="alert">@error</div>
+        }
+        @RenderBody()
+    </main>
+
+    <footer class="border-top py-3 text-muted small">
+        <div class="container">Land administration for state ministries and private estates.</div>
+    </footer>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

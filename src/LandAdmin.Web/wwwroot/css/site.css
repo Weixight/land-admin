@@ -1,0 +1,44 @@
+/* Design palette: land green, ink, beacon gold. A tenant changes only --brand. */
+:root {
+    --ink: #14211A;
+    --gold: #F2B84B;
+    --surface: #F6F8F5;
+    --muted: #5B6B62;
+}
+
+html { font-size: 15px; }
+
+body {
+    font-family: Inter, system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--surface);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+main { flex: 1; }
+
+h1, h2, h3, .brand-name { font-family: "Space Grotesk", Inter, sans-serif; font-weight: 600; }
+
+.brand-bar { background: var(--brand); }
+.brand-name { letter-spacing: 0.08em; font-weight: 700; }
+
+.btn-brand { background: var(--brand); border-color: var(--brand); color: #fff; }
+.btn-brand:hover, .btn-brand:focus { filter: brightness(0.92); background: var(--brand); color: #fff; }
+.btn-outline-brand { border-color: var(--brand); color: var(--brand); }
+.btn-outline-brand:hover { background: var(--brand); color: #fff; }
+
+.card { border-color: #DDE3DF; border-radius: 12px; }
+
+.seal {
+    width: 44px; height: 44px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 700; flex-shrink: 0;
+}
+
+.phone-prompt { border: 1.5px solid var(--gold); }
+.muted { color: var(--muted); }
+.form-narrow { max-width: 440px; margin: 2rem auto; }
+.code-input { font-size: 1.6rem; letter-spacing: 0.5rem; text-align: center; }
+.role-chip { font-weight: 500; }

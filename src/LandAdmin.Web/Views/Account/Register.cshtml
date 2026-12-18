@@ -1,0 +1,34 @@
+@model RegisterForm
+@{ ViewData["Title"] = "Create an account"; }
+
+<div class="form-narrow">
+    <h1 class="mb-1">Create an account</h1>
+    <p class="muted mb-4">One account works with your state ministry and with every estate you buy from.</p>
+
+    <form asp-action="Register" method="post" novalidate>
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+        <div class="mb-3">
+            <label asp-for="FullName" class="form-label"></label>
+            <input asp-for="FullName" class="form-control" autocomplete="name" />
+            <span asp-validation-for="FullName" class="text-danger small"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Email" class="form-label"></label>
+            <input asp-for="Email" class="form-control" autocomplete="email" />
+            <span asp-validation-for="Email" class="text-danger small"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="PhoneNumber" class="form-label"></label>
+            <input asp-for="PhoneNumber" class="form-control" placeholder="08031234567" autocomplete="tel" />
+            <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+        </div>
+        <div class="mb-4">
+            <label asp-for="Password" class="form-label"></label>
+            <input asp-for="Password" class="form-control" autocomplete="new-password" />
+            <div class="form-text">At least 8 characters, with a capital letter, a small letter and a number.</div>
+            <span asp-validation-for="Password" class="text-danger small"></span>
+        </div>
+        <button type="submit" class="btn btn-brand w-100 py-2">Create account</button>
+    </form>
+    <p class="mt-3 text-center">Already registered? <a asp-action="Login">Sign in</a></p>
+</div>

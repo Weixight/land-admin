@@ -1,0 +1,26 @@
+@model VerifyPhoneForm
+@{
+    ViewData["Title"] = "Confirm your phone";
+    var session = ViewData[nameof(ApiSession)] as ApiSession;
+}
+
+<div class="form-narrow">
+    <h1 class="mb-1">Confirm your phone</h1>
+    <p class="muted mb-4">
+        We sent a 6-digit code by SMS to <strong>@(session?.Auth?.User.PhoneNumber ?? "your phone")</strong>.
+        Payment receipts and allocation alerts go to this number.
+    </p>
+
+    <form asp-action="VerifyPhone" method="post" novalidate>
+        <div class="mb-3">
+            <label asp-for="Code" class="form-label">6-digit code</label>
+            <input asp-for="Code" class="form-control code-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code" autofocus />
+            <span asp-validation-for="Code" class="text-danger small"></span>
+        </div>
+        <button type="submit" class="btn btn-brand w-100 py-2">Confirm</button>
+    </form>
+    <form asp-action="ResendCode" method="post" class="mt-2">
+        <button type="submit" class="btn btn-outline-brand w-100">Send a new code</button>
+    </form>
+    <p class="mt-3 text-center"><a asp-controller="Home" asp-action="Index">Do this later</a></p>
+</div>

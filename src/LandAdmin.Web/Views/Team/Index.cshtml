@@ -1,0 +1,61 @@
+@model TeamViewModel
+@{ ViewData["Title"] = "Team and roles"; }
+
+<h1 class="h3 mb-1">Team and roles</h1>
+<p class="muted mb-4">Staff of @Model.Workspace.Tenant.Name and the roles they hold here. Every change is written to the audit trail.</p>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <h2 class="h6 mb-3">Give someone a role</h2>
+        <form asp-action="Grant" method="post" class="row g-2 align-items-end">
+            <div class="col-md-6">
+                <label asp-for="Grant.Email" class="form-label">Their account email</label>
+                <input asp-for="Grant.Email" class="form-control" />
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Grant.Role" class="form-label">Role</label>
+                <select asp-for="Grant.Role" class="form-select">
+                    @foreach (var r in RoleLabels.Staff)
+                    {
+                        <option value="@r">@RoleLabels.For(r)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 d-grid">
+                <button type="submit" class="btn btn-brand">Grant role</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr><th>Name</th><th>Email</th><th>Roles</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var m in Model.Members)
+                {
+                    <tr>
+                        <td>@m.FullName</td>
+                        <td>@m.Email</td>
+                        <td>
+                            @foreach (var r in m.Roles)
+                            {
+                                <form asp-action="Revoke" method="post" class="d-inline-block m-0 me-1">
+                                    <input type="hidden" name="userId" value="@m.UserId" />
+                                    <input type="hidden" name="role" value="@r" />
+                                    <span class="badge rounded-pill text-bg-light border role-chip">
+                                        @RoleLabels.For(r)
+                                        <button type="submit" class="btn-close btn-close-sm ms-1" style="font-size:.6rem" aria-label="Remove @RoleLabels.For(r) from @m.FullName"></button>
+                                    </span>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

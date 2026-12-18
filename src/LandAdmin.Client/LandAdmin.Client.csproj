@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Typed HTTP client for the API, shared by the staff portal and the mobile app. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\LandAdmin.Contracts\LandAdmin.Contracts.csproj" />
+  </ItemGroup>
+</Project>
