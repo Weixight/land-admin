@@ -84,5 +84,30 @@ public sealed class WebTests(WebFactory web)
         var team = await res.Content.ReadAsStringAsync();
         Assert.Contains("Estate manager granted to", team);
         Assert.Contains(staff.User.Email, team);
+
+        // The grant shows on the activity log, named after the administrator who made it.
+        var activity = await browser.GetStringAsync("/activity");
+        Assert.Contains("Activity log", activity);
+        Assert.Contains("granted the Estate manager role", activity);
+        Assert.Contains("Platform administrator", activity);
+
+        var directory = await browser.GetStringAsync("/Home/Directory");
+        Assert.Contains("Ministries and estates", directory);
+        Assert.Contains("Oyo State Ministry of Lands", directory);
+    }
+
+    [Fact]
+    public async Task A_citizen_cannot_open_the_activity_log()
+    {
+        var browser = web.Browser();
+        var (_, citizen) = await web.Api.NewUserAsync("Plain Citizen");
+        await browser.SubmitAsync("/account/login", "/account/login", new()
+        {
+            ["Email"] = citizen.User.Email,
+            ["Password"] = "Password123",
+        });
+        var res = await browser.GetAsync("/activity");
+        Assert.Equal("/", res.RequestMessage!.RequestUri!.AbsolutePath);
+        Assert.DoesNotContain("Activity log</h1>", await res.Content.ReadAsStringAsync());
     }
 }

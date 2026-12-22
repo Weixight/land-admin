@@ -1,0 +1,8 @@
+@if (TempData["Notice"] is string notice)
+{
+    <div class="alert alert-success mb-4" role="status"><i class="bi bi-check-circle-fill"></i><div>@notice</div></div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger mb-4" role="alert"><i class="bi bi-exclamation-triangle-fill"></i><div>@error</div></div>
+}

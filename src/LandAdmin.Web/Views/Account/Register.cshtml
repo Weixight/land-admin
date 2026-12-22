@@ -1,34 +1,50 @@
 @model RegisterForm
-@{ ViewData["Title"] = "Create an account"; }
+@{
+    ViewData["Title"] = "Create an account";
+    ViewData["AsideTitle"] = "One account for every ministry and estate.";
+    ViewData["AsideText"] = "Register once with your NIN name and phone number, then join your state ministry or the estate you buy from.";
+    Layout = "_AuthLayout";
+}
 
-<div class="form-narrow">
-    <h1 class="mb-1">Create an account</h1>
-    <p class="muted mb-4">One account works with your state ministry and with every estate you buy from.</p>
+<h1>Create your account</h1>
+<p class="sub">It takes a minute. We will text a code to confirm your phone.</p>
 
-    <form asp-action="Register" method="post" novalidate>
-        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
-        <div class="mb-3">
-            <label asp-for="FullName" class="form-label"></label>
-            <input asp-for="FullName" class="form-control" autocomplete="name" />
-            <span asp-validation-for="FullName" class="text-danger small"></span>
+<form asp-action="Register" method="post" novalidate>
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+    <div class="mb-3">
+        <label asp-for="FullName" class="form-label"></label>
+        <div class="input-icon">
+            <i class="bi bi-person"></i>
+            <input asp-for="FullName" class="form-control" autocomplete="name" placeholder="Ngozi Adeyemi" />
         </div>
-        <div class="mb-3">
-            <label asp-for="Email" class="form-label"></label>
-            <input asp-for="Email" class="form-control" autocomplete="email" />
-            <span asp-validation-for="Email" class="text-danger small"></span>
+        <span asp-validation-for="FullName" class="small"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Email" class="form-label"></label>
+        <div class="input-icon">
+            <i class="bi bi-envelope"></i>
+            <input asp-for="Email" class="form-control" autocomplete="email" placeholder="you@example.com" />
         </div>
-        <div class="mb-3">
-            <label asp-for="PhoneNumber" class="form-label"></label>
+        <span asp-validation-for="Email" class="small"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="PhoneNumber" class="form-label"></label>
+        <div class="input-icon">
+            <i class="bi bi-phone"></i>
             <input asp-for="PhoneNumber" class="form-control" placeholder="08031234567" autocomplete="tel" />
-            <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
         </div>
-        <div class="mb-4">
-            <label asp-for="Password" class="form-label"></label>
-            <input asp-for="Password" class="form-control" autocomplete="new-password" />
-            <div class="form-text">At least 8 characters, with a capital letter, a small letter and a number.</div>
-            <span asp-validation-for="Password" class="text-danger small"></span>
+        <span asp-validation-for="PhoneNumber" class="small"></span>
+    </div>
+    <div class="mb-4">
+        <label asp-for="Password" class="form-label"></label>
+        <div class="input-icon">
+            <i class="bi bi-lock"></i>
+            <input asp-for="Password" class="form-control" autocomplete="new-password" placeholder="At least 8 characters" />
         </div>
-        <button type="submit" class="btn btn-brand w-100 py-2">Create account</button>
-    </form>
-    <p class="mt-3 text-center">Already registered? <a asp-action="Login">Sign in</a></p>
-</div>
+        <div class="form-text">Use a capital letter, a small letter and a number.</div>
+        <span asp-validation-for="Password" class="small"></span>
+    </div>
+    <button type="submit" class="btn btn-brand btn-lg w-100">Create account</button>
+</form>
+
+<p class="mt-4 text-center muted">Already registered? <a asp-action="Login" class="fw-500">Sign in</a></p>

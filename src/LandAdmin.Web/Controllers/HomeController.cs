@@ -9,11 +9,15 @@ namespace LandAdmin.Web.Controllers;
 
 public sealed class HomeController(LandAdminApiClient api, ApiSession session) : AppController(api, session)
 {
-    /// <summary>Signed out: the landing page with the ministries and estates on the platform. Signed in: Home with the workspace switch.</summary>
+    /// <summary>Signed out: the landing page. Signed in: the dashboard for the current workspace.</summary>
     public async Task<IActionResult> Index()
     {
-        var tenants = await Api.TenantsAsync(ct: HttpContext.RequestAborted);
+        var ct = HttpContext.RequestAborted;
+        var tenants = await Api.TenantsAsync(ct: ct);
         if (User.Identity?.IsAuthenticated != true || !Session.IsSignedIn) return View("Landing", tenants);
+
+        var isAdmin = Session.HasRole(RoleNames.Administrator);
+        var canAudit = isAdmin || Session.HasRole(RoleNames.Approver);
 
         return View(new HomeViewModel
         {
@@ -21,8 +25,14 @@ public sealed class HomeController(LandAdminApiClient api, ApiSession session) :
             Workspaces = Workspaces,
             Current = Session.Workspace,
             OtherTenants = tenants.Where(t => Workspaces.All(w => w.Tenant.Id != t.Id)).ToList(),
+            MemberCount = isAdmin ? (await Api.MembersAsync(ct)).Count : null,
+            RecentActivity = canAudit ? await Api.RecentActivityAsync(6, ct) : null,
         });
     }
+
+    [Authorize]
+    public async Task<IActionResult> Directory() =>
+        View(new DirectoryViewModel { Tenants = await Api.TenantsAsync(ct: HttpContext.RequestAborted), Workspaces = Workspaces });
 
     [Authorize, HttpPost]
     public IActionResult Select(string slug)

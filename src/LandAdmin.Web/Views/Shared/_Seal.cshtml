@@ -1,2 +1,3 @@
 @model TenantDto
-<span class="seal" style="background:@Model.Branding.PrimaryColor">@Model.Branding.Seal</span>
+@{ var size = ViewData["SealSize"] as string; }
+<span class="seal @(size is null ? "" : "seal-" + size)" style="background:@Model.Branding.PrimaryColor" aria-hidden="true">@Model.Branding.Seal</span>

@@ -25,6 +25,7 @@ public abstract class AppController(LandAdminApiClient api, ApiSession session) 
         }
 
         ViewData[nameof(ApiSession)] = Session;
+        ViewData["Workspaces"] = Workspaces;
         await next();
     }
 

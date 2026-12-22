@@ -1,28 +1,159 @@
 @model IReadOnlyList<TenantDto>
-@{ ViewData["Title"] = "Land services"; }
+@{
+    ViewData["Title"] = "Land services in one place";
+    Layout = "_PublicLayout";
+    var ministries = Model.Count(t => t.Kind != "PrivateEstate");
+    var estates = Model.Count(t => t.Kind == "PrivateEstate");
+}
 
-<section class="py-4">
-    <h1 class="display-6 mb-2">Land services in one place</h1>
-    <p class="lead muted mb-4">Search land, apply for a Certificate of Occupancy, buy a plot in a registered estate and track every payment.</p>
-    <a class="btn btn-brand btn-lg me-2" asp-controller="Account" asp-action="Register">Create an account</a>
-    <a class="btn btn-outline-brand btn-lg" asp-controller="Account" asp-action="Login">Sign in</a>
-</section>
-
-<h2 class="h4 mt-4 mb-3">Ministries and estates on the platform</h2>
-<div class="row g-3">
-    @foreach (var t in Model)
-    {
-        <div class="col-md-6 col-lg-4">
-            <div class="card h-100">
-                <div class="card-body d-flex gap-3">
-                    <partial name="_Seal" model="t" />
-                    <div>
-                        <div class="fw-semibold">@t.Name</div>
-                        <div class="small muted mb-1">@(t.Kind == "PrivateEstate" ? "Private estate" : "State ministry")</div>
-                        <div class="small">@t.Branding.Tagline</div>
+<section class="hero">
+    <div class="container">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-6">
+                <span class="eyebrow"><span class="pill">NEW</span>For state ministries and private estates</span>
+                <h1>Land services in one place, <span class="accent">from search to certificate.</span></h1>
+                <p class="lead">Search land, apply for a Certificate of Occupancy, buy a plot in a registered estate and track every payment, with GPS survey and an audit trail behind every step.</p>
+                <div class="d-flex flex-wrap gap-2 mt-4">
+                    <a class="btn btn-brand btn-lg" asp-controller="Account" asp-action="Register">Create a free account <i class="bi bi-arrow-right ms-1"></i></a>
+                    <a class="btn btn-outline-brand btn-lg" asp-controller="Account" asp-action="Login">Sign in</a>
+                </div>
+                <div class="trust">
+                    <span><i class="bi bi-bank"></i>@ministries state @(ministries == 1 ? "ministry" : "ministries")</span>
+                    <span><i class="bi bi-buildings"></i>@estates private @(estates == 1 ? "estate" : "estates")</span>
+                    <span><i class="bi bi-shield-check"></i>Audit trail on every action</span>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="hero-art">
+                    <div class="map-card"><img src="~/img/estate-map.svg" alt="An estate plot map showing allocated, available and reserved plots, with the survey beacons of plot 7 highlighted" /></div>
+                    <div class="float float-1">
+                        <span class="stat-icon"><i class="bi bi-patch-check-fill"></i></span>
+                        <span><strong>Plot 07 allocated</strong><span class="muted">Allocation letter issued</span></span>
+                    </div>
+                    <div class="float float-2">
+                        <span class="stat-icon gold"><i class="bi bi-crosshair"></i></span>
+                        <span><strong>±2 cm RTK fix</strong><span class="muted">4 beacons captured</span></span>
                     </div>
                 </div>
             </div>
         </div>
-    }
-</div>
+    </div>
+</section>
+
+<section class="section" id="features">
+    <div class="container">
+        <div class="section-head">
+            <span class="small-caps text-brand">Everything in one platform</span>
+            <h2>Built for how land really changes hands</h2>
+            <p>From the first search to the signed certificate, every step is online, tracked and recorded.</p>
+        </div>
+        <div class="row g-4">
+            @foreach (var (icon, title, text, tone) in new[]
+            {
+                ("bi-journal-text", "Land records", "Every parcel with its title, owner history, encumbrances and documents, searchable in seconds.", ""),
+                ("bi-map", "Maps and plots", "Parcel boundaries and estate layouts on a live map, with plot status at a glance.", ""),
+                ("bi-file-earmark-check", "C of O applications", "Apply online and follow each stage of review, inspection and approval.", "gold"),
+                ("bi-credit-card", "Payments and instalments", "Fees, plot prices and payment plans with receipts sent by SMS.", ""),
+                ("bi-crosshair", "GPS and RTK survey", "Capture beacons with phone GPS for a quick check, or an RTK receiver for title-grade accuracy.", "gold"),
+                ("bi-qr-code-scan", "QR title verification", "Anyone can check a certificate or allocation letter is genuine by scanning it.", ""),
+            })
+            {
+                <div class="col-md-6 col-lg-4">
+                    <div class="card feature">
+                        <span class="stat-icon @tone"><i class="bi @icon"></i></span>
+                        <h3>@title</h3>
+                        <p>@text</p>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<section class="section pt-0" id="who">
+    <div class="container">
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <div class="audience dark">
+                    <span class="badge-soon">State ministries</span>
+                    <h3 class="mt-3">Run the land registry online</h3>
+                    <p class="mb-0" style="color:#B9C7BF">Ministries of lands and surveys get one workspace for records, applications, approvals and revenue.</p>
+                    <ul>
+                        <li><i class="bi bi-check2-circle"></i>Staff roles from survey officer to approver</li>
+                        <li><i class="bi bi-check2-circle"></i>Site inspections with GPS evidence</li>
+                        <li><i class="bi bi-check2-circle"></i>Certificates with QR verification</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="audience">
+                    <span class="badge-kind">Private estates</span>
+                    <h3 class="mt-3">Allocate large parcels with confidence</h3>
+                    <p class="muted mb-0">Estate owners lay out plots, sell them on payment plans and issue allocation letters, under their own brand.</p>
+                    <ul>
+                        <li><i class="bi bi-check2-circle"></i>Plot map with allocated, available and reserved plots</li>
+                        <li><i class="bi bi-check2-circle"></i>Instalment plans and buyer statements</li>
+                        <li><i class="bi bi-check2-circle"></i>Linked to the state for title perfection</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section" id="how" style="background: var(--surface)">
+    <div class="container">
+        <div class="section-head">
+            <span class="small-caps text-brand">How it works</span>
+            <h2>Three steps to get started</h2>
+        </div>
+        <div class="row g-4 steps">
+            <div class="col-md-4"><div class="step"><h3>Create your account</h3><p>One account with your phone confirmed by SMS. It works across every ministry and estate.</p></div></div>
+            <div class="col-md-4"><div class="step"><h3>Join a ministry or estate</h3><p>Pick your state ministry or the estate you are buying from. Staff are added by their administrator.</p></div></div>
+            <div class="col-md-4"><div class="step"><h3>Search, apply and pay</h3><p>Find land, start an application or buy a plot, and follow every step from your dashboard.</p></div></div>
+        </div>
+    </div>
+</section>
+
+<section class="section" id="directory">
+    <div class="container">
+        <div class="section-head">
+            <span class="small-caps text-brand">Directory</span>
+            <h2>Ministries and estates on the platform</h2>
+            <p>Each one runs its own workspace, with its own staff, brand and records.</p>
+        </div>
+        <div class="row g-3">
+            @foreach (var t in Model)
+            {
+                <div class="col-md-6 col-lg-4">
+                    <div class="card tenant-card h-100">
+                        <div class="card-body d-flex gap-3">
+                            <partial name="_Seal" model="t" />
+                            <div class="min-w-0">
+                                <div class="fw-semibold">@t.Name</div>
+                                <div class="small muted mb-2"><i class="bi @Display.KindIcon(t) me-1"></i>@Display.Kind(t)</div>
+                                <div class="small">@t.Branding.Tagline</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<section class="section pt-0">
+    <div class="container">
+        <div class="cta">
+            <div class="row align-items-center g-4">
+                <div class="col-lg-8">
+                    <h2 class="mb-2">Ready to put your land work online?</h2>
+                    <p class="mb-0" style="color: rgba(255,255,255,.8)">Create an account in a minute. Ministries and estate owners can ask for a workspace of their own.</p>
+                </div>
+                <div class="col-lg-4 text-lg-end">
+                    <a class="btn btn-gold btn-lg" asp-controller="Account" asp-action="Register">Create an account</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

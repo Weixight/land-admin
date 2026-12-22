@@ -1,75 +1,182 @@
 @model HomeViewModel
-@{ ViewData["Title"] = "Home"; }
+@{
+    ViewData["Title"] = "Dashboard";
+    ViewData["Nav"] = "home";
+    var now = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)); // West Africa Time
+    var current = Model.Current;
+}
 
-<h1 class="h3 mb-3">Welcome, @Model.User.FullName.Split(' ')[0]</h1>
+<div class="page-head">
+    <div>
+        <h1>Welcome, @Display.FirstName(Model.User.FullName)</h1>
+        <p>@Display.Greeting(now). Here is what is happening in your workspaces.</p>
+    </div>
+    @if (Model.OtherTenants.Count > 0)
+    {
+        <a class="btn btn-outline-brand" href="#join"><i class="bi bi-plus-lg me-1"></i>Join a ministry or estate</a>
+    }
+</div>
 
 @if (Model.User.PhoneNumber is not null && !Model.User.PhoneConfirmed)
 {
-    <div class="card phone-prompt mb-4">
+    <div class="card callout mb-4">
         <div class="card-body d-flex flex-wrap align-items-center gap-3">
+            <span class="stat-icon"><i class="bi bi-phone-vibrate"></i></span>
             <div class="flex-grow-1">
                 <div class="fw-semibold">Confirm your phone number</div>
-                <div class="small muted">Payment receipts and allocation alerts go to this number.</div>
+                <div class="small muted">Payment receipts and allocation alerts go to @Model.User.PhoneNumber.</div>
             </div>
-            <a class="btn btn-brand" asp-controller="Account" asp-action="VerifyPhone">Confirm</a>
+            <a class="btn btn-gold" asp-controller="Account" asp-action="VerifyPhone">Confirm now</a>
         </div>
     </div>
 }
 
-@if (Model.Workspaces.Count > 0)
+@if (current is not null)
 {
-    <h2 class="h6 text-uppercase muted mb-2">Workspace</h2>
-    <div class="d-flex flex-wrap gap-2 mb-3">
-        @foreach (var w in Model.Workspaces)
-        {
-            var selected = w.Tenant.Slug == Model.Current?.Tenant.Slug;
-            <form asp-action="Select" method="post" class="m-0">
-                <input type="hidden" name="slug" value="@w.Tenant.Slug" />
-                <button type="submit" class="btn @(selected ? "btn-brand" : "btn-outline-secondary")" aria-pressed="@(selected ? "true" : "false")">@w.Tenant.Name</button>
-            </form>
-        }
+    <div class="card hero-card mb-4">
+        <div class="card-body">
+            <div class="d-flex flex-wrap align-items-center gap-3">
+                <partial name="_Seal" model="current.Tenant" view-data='new ViewDataDictionary(ViewData) { ["SealSize"] = "lg" }' />
+                <div class="flex-grow-1 min-w-0">
+                    <div class="small-caps" style="color: rgba(255,255,255,.7)">Workspace · @Display.Kind(current.Tenant)</div>
+                    <h2>@current.Tenant.Name</h2>
+                    <div class="hero-sub">@current.Tenant.Branding.Tagline</div>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                @foreach (var r in current.Roles)
+                {
+                    <span class="badge-role"><i class="bi @RoleLabels.Icon(r)"></i>@RoleLabels.For(r)</span>
+                }
+            </div>
+        </div>
     </div>
+}
 
-    @if (Model.Current is { } current)
-    {
-        <div class="card mb-4">
-            <div class="card-body d-flex gap-3">
-                <partial name="_Seal" model="current.Tenant" />
-                <div>
-                    <div class="h4 mb-0">@current.Tenant.Name</div>
-                    <div class="muted mb-2">@(current.Tenant.Kind == "PrivateEstate" ? "Private estate" : "State ministry")</div>
-                    <p class="mb-2">@current.Tenant.Branding.Tagline</p>
-                    @foreach (var r in current.Roles)
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="card h-100"><div class="card-body stat">
+            <span class="stat-icon"><i class="bi bi-grid"></i></span>
+            <div><div class="stat-value">@Model.Workspaces.Count</div><div class="stat-label">Workspace@(Model.Workspaces.Count == 1 ? "" : "s") you belong to</div></div>
+        </div></div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card h-100"><div class="card-body stat">
+            <span class="stat-icon gold"><i class="bi bi-person-badge"></i></span>
+            <div><div class="stat-value">@(current?.Roles.Count ?? 0)</div><div class="stat-label">Your roles here</div></div>
+        </div></div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card h-100"><div class="card-body stat">
+            <span class="stat-icon ink"><i class="bi bi-people"></i></span>
+            <div>
+                <div class="stat-value">@(Model.MemberCount?.ToString() ?? "–")</div>
+                <div class="stat-label">@(Model.MemberCount is null ? "Team size (administrators)" : "People in this workspace")</div>
+            </div>
+        </div></div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card h-100"><div class="card-body stat">
+            <span class="stat-icon @(Model.User.PhoneConfirmed ? "" : "gold")"><i class="bi @(Model.User.PhoneConfirmed ? "bi-shield-check" : "bi-shield-exclamation")"></i></span>
+            <div><div class="stat-value" style="font-size:1.15rem">@(Model.User.PhoneConfirmed ? "Verified" : "Pending")</div><div class="stat-label">Phone confirmation · KYC @Display.Kyc(Model.User.KycStatus)</div></div>
+        </div></div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="@(Model.RecentActivity is null ? "col-12" : "col-xl-7")">
+        <div class="card h-100">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <h2 class="card-title">Land services</h2>
+                <span class="badge-soon">Coming next</span>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    @foreach (var (icon, title, text) in new[]
                     {
-                        <span class="badge rounded-pill text-bg-light border role-chip me-1">@RoleLabels.For(r)</span>
+                        ("bi-journal-text", "Land records", "Search parcels, titles and owner history."),
+                        ("bi-map", "Maps and plots", "See boundaries and plot status on a map."),
+                        ("bi-file-earmark-check", "Applications", "Apply for a C of O and track each stage."),
+                        ("bi-credit-card", "Payments", "Pay fees and instalments, get SMS receipts."),
+                        ("bi-crosshair", "GPS survey", "Capture beacons by phone GPS or RTK."),
+                        ("bi-qr-code-scan", "Verify a title", "Check a certificate by its QR code."),
+                    })
+                    {
+                        <div class="col-md-6 @(Model.RecentActivity is null ? "col-xl-4" : "")">
+                            <div class="module">
+                                <i class="bi @icon"></i>
+                                <div><div class="module-title">@title</div><div class="module-text">@text</div></div>
+                            </div>
+                        </div>
                     }
                 </div>
             </div>
         </div>
+    </div>
+
+    @if (Model.RecentActivity is { } activity)
+    {
+        <div class="col-xl-5">
+            <div class="card h-100">
+                <div class="card-header d-flex align-items-center justify-content-between">
+                    <h2 class="card-title">Recent activity</h2>
+                    <a class="small fw-500" asp-controller="Activity" asp-action="Index">View all</a>
+                </div>
+                @if (activity.Count == 0)
+                {
+                    <div class="empty"><i class="bi bi-clock-history"></i>Nothing has happened here yet.</div>
+                }
+                else
+                {
+                    <ul class="activity">
+                        @foreach (var e in activity)
+                        {
+                            <li>
+                                <span class="dot"><i class="bi @Display.ActionIcon(e)"></i></span>
+                                <div class="min-w-0">
+                                    <div class="what"><strong>@(e.ActorName ?? "System")</strong> @Display.Describe(e)</div>
+                                    <div class="when">@Display.Ago(e.CreatedAt, DateTimeOffset.UtcNow)</div>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
     }
-}
-else
+</div>
+
+@if (Model.Workspaces.Count == 0)
 {
-    <p>You have not joined a ministry or estate yet. Join one below to search its land, apply and pay, or buy a plot.</p>
+    <div class="card mt-4"><div class="card-body empty">
+        <i class="bi bi-compass"></i>
+        <div class="fw-semibold text-body mb-1">You have not joined a ministry or estate yet</div>
+        Join one below to search its land, apply and pay, or buy a plot.
+    </div></div>
 }
 
 @if (Model.OtherTenants.Count > 0)
 {
-    <h2 class="h5 mt-4 mb-3">Join a ministry or estate</h2>
+    <div class="d-flex align-items-end justify-content-between mt-5 mb-3" id="join">
+        <div>
+            <h2 class="h5 mb-1">Join a ministry or estate</h2>
+            <p class="muted mb-0 small">You join as a citizen or buyer. Staff roles are given by each workspace's administrator.</p>
+        </div>
+    </div>
     <div class="row g-3">
         @foreach (var t in Model.OtherTenants)
         {
-            <div class="col-md-6">
-                <div class="card h-100">
+            <div class="col-md-6 col-xl-4">
+                <div class="card tenant-card h-100">
                     <div class="card-body d-flex align-items-center gap-3">
                         <partial name="_Seal" model="t" />
-                        <div class="flex-grow-1">
-                            <div class="fw-semibold">@t.Name</div>
-                            <div class="small muted">@(t.Kind == "PrivateEstate" ? "Private estate" : "State ministry") · @t.Branding.Tagline</div>
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="fw-semibold text-truncate">@t.Name</div>
+                            <div class="small muted text-truncate">@Display.Kind(t) · @t.Branding.Tagline</div>
                         </div>
                         <form asp-action="Join" method="post" class="m-0">
                             <input type="hidden" name="slug" value="@t.Slug" />
-                            <button type="submit" class="btn btn-outline-brand">Join</button>
+                            <button type="submit" class="btn btn-sm btn-outline-brand">Join</button>
                         </form>
                     </div>
                 </div>
