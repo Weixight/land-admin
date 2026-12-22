@@ -24,6 +24,12 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Connects to your survey receiver to measure land.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Connects to a survey receiver on the same Wi-Fi.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Measures the corners of the land you are standing on.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

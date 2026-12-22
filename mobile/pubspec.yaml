@@ -1,5 +1,5 @@
 name: land_admin
-description: "A new Flutter project."
+description: "Land administration for ministries and private estates."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -7,13 +7,17 @@ environment:
   sdk: ^3.14.3
 
 dependencies:
+  clock: ^1.1.3
   flutter:
     sdk: flutter
   flutter_secure_storage: ^11.2.0
+  geolocator: ^14.0.1
   go_router: ^18.2.1
   http: ^1.7.0
   material_ui: ^1.1.0
   provider: ^6.1.6
+  universal_ble: ^3.5.1
+  uuid: ^4.7.0
 
 dev_dependencies:
   flutter_test:

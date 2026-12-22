@@ -149,6 +149,7 @@ class Workspace {
   final List<String> roles;
 
   bool hasRole(String role) => roles.contains(role);
+  bool hasAnyRole(List<String> any) => any.any(roles.contains);
 
   factory Workspace.fromJson(Map<String, dynamic> j) => Workspace(
         tenant: Tenant.fromJson(j['tenant'] as Map<String, dynamic>),
@@ -187,6 +188,10 @@ abstract final class Roles {
   static const administrator = 'Administrator';
 
   static const staff = [surveyOfficer, gisOfficer, estateManager, approver, administrator];
+
+  /// Roles the API lets measure land. The public Surveyor role is not one: an administrator grants Survey officer.
+  static const measuresLand = [surveyOfficer, gisOfficer, estateManager, administrator];
+  static const viewsLand = [...measuresLand, approver];
 
   static String label(String role) => switch (role) {
         landOwner => 'Land owner',

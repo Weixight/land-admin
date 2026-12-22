@@ -107,6 +107,20 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 12),
                   if (current != null) _WorkspaceCard(workspace: current),
+                  if (current?.hasAnyRole(Roles.viewsLand) ?? false)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Card(
+                        child: ListTile(
+                          key: const Key('open-land'),
+                          leading: const Icon(Icons.square_foot),
+                          title: const Text('Land and surveys'),
+                          subtitle: const Text('Measure a whole land or an allotment, by plot, acre or hectare'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => context.push('/land'),
+                        ),
+                      ),
+                    ),
                 ],
                 if (_workspaces != null && _workspaces!.isEmpty)
                   const Text('You have not joined a ministry or estate yet. Join one below to search its land, apply and pay, or buy a plot.'),

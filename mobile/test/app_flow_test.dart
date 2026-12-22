@@ -16,7 +16,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(LandAdminApp(session: session, httpClient: api.client));
+    await tester.pumpWidget(LandAdminApp(session: session, storage: MemorySessionStorage(), httpClient: api.client));
     await tester.pumpAndSettle();
     expect(find.text('Sign in'), findsWidgets);
 
@@ -34,7 +34,7 @@ void main() {
 
   testWidgets('a wrong password shows the reason and stays on sign in', (tester) async {
     final api = FakeApi()..on('POST', '/api/auth/login', (_) => FakeApi.json({'title': 'Sign-in failed', 'detail': 'That email and password do not match an account.'}, 401));
-    await tester.pumpWidget(LandAdminApp(session: Session(MemorySessionStorage()), httpClient: api.client));
+    await tester.pumpWidget(LandAdminApp(session: Session(MemorySessionStorage()), storage: MemorySessionStorage(), httpClient: api.client));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(const Key('email')), 'ade@example.com');
