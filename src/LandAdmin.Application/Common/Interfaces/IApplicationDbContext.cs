@@ -1,5 +1,6 @@
 using LandAdmin.Domain.Audit;
 using LandAdmin.Domain.Identity;
+using LandAdmin.Domain.Land;
 using LandAdmin.Domain.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,8 @@ public interface IApplicationDbContext
     DbSet<AuditEntry> AuditEntries { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<PhoneOtp> PhoneOtps { get; }
+    DbSet<LandUnit> LandUnits { get; }
+    DbSet<BoundarySurvey> BoundarySurveys { get; }
 
     /// <summary>Memberships in every tenant, with the tenant filter lifted. Only for a caller's own rows.</summary>
     IQueryable<TenantMembership> MembershipsInAllTenants { get; }

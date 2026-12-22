@@ -10,6 +10,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
+    <!-- Plain geometry (overlap of boundaries). The SQL Server spatial provider stays in Infrastructure. -->
+    <PackageReference Include="NetTopologySuite" Version="2.6.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\LandAdmin.Domain\LandAdmin.Domain.csproj" />

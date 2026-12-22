@@ -56,6 +56,7 @@ app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 app.MapAuthEndpoints();
 app.MapTenantEndpoints();
+app.MapLandEndpoints();
 
 await DatabaseInitializer.InitializeAsync(app.Services);
 app.Run();

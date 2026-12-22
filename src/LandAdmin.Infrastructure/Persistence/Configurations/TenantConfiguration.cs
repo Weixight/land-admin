@@ -1,3 +1,4 @@
+using LandAdmin.Domain.Land;
 using LandAdmin.Domain.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -15,6 +16,7 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         b.Property(t => t.Name).HasMaxLength(200).IsRequired();
         b.Property(t => t.Kind).HasConversion<string>().HasMaxLength(20);
         b.HasOne<Tenant>().WithMany().HasForeignKey(t => t.ParentStateTenantId).OnDelete(DeleteBehavior.Restrict);
+        b.Property(t => t.PlotSquareMetres).HasDefaultValue(LandArea.DefaultPlotSquareMetres);
         b.OwnsOne(t => t.Branding, o =>
         {
             o.Property(x => x.AppName).HasMaxLength(60).HasColumnName("brand_app_name");
