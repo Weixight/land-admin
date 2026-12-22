@@ -1,7 +1,7 @@
 using LandAdmin.Domain.Tenancy;
 using LandAdmin.Infrastructure.Persistence;
 using LandAdmin.Infrastructure.Seeding;
-using LandAdmin.Infrastructure.Tenancy;
+using LandAdmin.Application.Common.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 

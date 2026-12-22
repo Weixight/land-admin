@@ -1,4 +1,4 @@
-using LandAdmin.Infrastructure.Tenancy;
+using LandAdmin.Application.Common.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 

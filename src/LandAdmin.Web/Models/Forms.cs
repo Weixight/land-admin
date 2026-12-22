@@ -42,6 +42,18 @@ public sealed class HomeViewModel
     public required IReadOnlyList<WorkspaceDto> Workspaces { get; init; }
     public WorkspaceDto? Current { get; init; }
     public required IReadOnlyList<TenantDto> OtherTenants { get; init; }
+
+    /// <summary>Filled only for an administrator of the current workspace.</summary>
+    public int? MemberCount { get; init; }
+
+    /// <summary>Filled only for an administrator or approver of the current workspace.</summary>
+    public IReadOnlyList<AuditEntryDto>? RecentActivity { get; init; }
+}
+
+public sealed class ActivityViewModel
+{
+    public required WorkspaceDto Workspace { get; init; }
+    public required IReadOnlyList<AuditEntryDto> Entries { get; init; }
 }
 
 public sealed class TeamViewModel
@@ -60,17 +72,8 @@ public sealed class GrantRoleForm
     public string Role { get; set; } = RoleNames.SurveyOfficer;
 }
 
-public static class RoleLabels
+public sealed class DirectoryViewModel
 {
-    public static readonly string[] Staff =
-        [RoleNames.SurveyOfficer, RoleNames.GisOfficer, RoleNames.EstateManager, RoleNames.Approver, RoleNames.Administrator];
-
-    public static string For(string role) => role switch
-    {
-        RoleNames.LandOwner => "Land owner",
-        RoleNames.SurveyOfficer => "Survey officer",
-        RoleNames.GisOfficer => "GIS officer",
-        RoleNames.EstateManager => "Estate manager",
-        _ => role,
-    };
+    public required IReadOnlyList<TenantDto> Tenants { get; init; }
+    public required IReadOnlyList<WorkspaceDto> Workspaces { get; init; }
 }

@@ -1,3 +1,11 @@
 @{ ViewData["Title"] = "Something went wrong"; }
-<h1 class="h3">Something went wrong</h1>
-<p>Please try again. If it keeps happening, contact support.</p>
+<div class="container py-5">
+    <div class="card mx-auto" style="max-width: 520px;">
+        <div class="card-body empty">
+            <i class="bi bi-cone-striped"></i>
+            <h2 class="h4 text-body">Something went wrong</h2>
+            <p>Please try again. If it keeps happening, contact support.</p>
+            <a class="btn btn-brand" asp-controller="Home" asp-action="Index">Back to the start</a>
+        </div>
+    </div>
+</div>

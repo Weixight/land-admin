@@ -1,7 +1,7 @@
 using LandAdmin.Domain.Tenancy;
 using LandAdmin.Infrastructure.Identity;
 using LandAdmin.Infrastructure.Persistence;
-using LandAdmin.Infrastructure.Tenancy;
+using LandAdmin.Application.Common.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;

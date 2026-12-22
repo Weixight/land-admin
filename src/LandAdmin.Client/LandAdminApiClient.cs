@@ -60,6 +60,9 @@ public sealed class LandAdminApiClient(HttpClient http, ApiSession session)
     public Task RevokeRoleAsync(Guid userId, string role, CancellationToken ct = default) =>
         SendAsync<object?>(HttpMethod.Delete, $"api/tenant/members/{userId}/roles/{Uri.EscapeDataString(role)}", tenantSlug: RequireTenant(), ct: ct);
 
+    public Task<List<AuditEntryDto>> RecentActivityAsync(int take = 50, CancellationToken ct = default) =>
+        SendAsync<List<AuditEntryDto>>(HttpMethod.Get, $"api/tenant/audit?take={take}", tenantSlug: RequireTenant(), ct: ct);
+
     private string RequireTenant() => session.TenantSlug ?? throw new InvalidOperationException("Choose a workspace first.");
 
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body = null, bool authenticated = true,

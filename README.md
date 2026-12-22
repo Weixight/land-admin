@@ -7,14 +7,44 @@ There are two apps on one API: a Flutter mobile app for Android and iOS, and an 
 | Folder | What it is |
 | --- | --- |
 | `mobile/` | Flutter mobile app for Android and iOS |
-| `src/LandAdmin.Web` | ASP.NET Core MVC web app (Bootstrap); calls the API from the server, tokens kept in an encrypted cookie |
-| `src/LandAdmin.Api` | ASP.NET Core 10 API: auth, tenants, roles, audit trail |
+| `src/LandAdmin.Web` | ASP.NET Core MVC web app: dashboard template with sidebar, workspace switcher, team, activity log; calls the API from the server, tokens kept in an encrypted cookie |
+| `src/LandAdmin.Api` | ASP.NET Core 10 API: thin HTTP endpoints over the Application use cases |
 | `src/LandAdmin.Client` | Typed HTTP client for the API, used by the web app |
+| `src/LandAdmin.Application` | Use cases (sign-up, sign-in, tokens, phone codes, tenants, members, audit) and the interfaces they need |
 | `src/LandAdmin.Domain` | Entities and rules, no framework dependencies |
-| `src/LandAdmin.Infrastructure` | EF Core with SQL Server (spatial types through NetTopologySuite), ASP.NET Core Identity, migrations, seeding |
+| `src/LandAdmin.Infrastructure` | Implements the Application interfaces: EF Core with SQL Server (spatial types through NetTopologySuite), ASP.NET Core Identity, JWT, SMS, migrations, seeding |
 | `src/LandAdmin.Contracts` | Request and response types of the API |
+| `tests/LandAdmin.Architecture.Tests` | Checks the layer rules below, so a wrong reference fails the build |
 | `tests/LandAdmin.Api.Tests` | API integration tests against a real SQL Server 2022 (Testcontainers) |
 | `tests/LandAdmin.Web.Tests` | Web app tests: real pages, real API, real SQL Server |
+
+## Architecture (Onion / Clean Architecture)
+
+Dependencies point inward only. The inner layers know nothing about SQL Server, ASP.NET Core or Identity.
+
+```
+            ┌──────────────────────────────────────────────┐
+            │  Presentation: LandAdmin.Api   LandAdmin.Web │
+            │  ┌────────────────────────────────────────┐  │
+            │  │  Infrastructure (SQL Server, Identity, │  │
+            │  │  JWT, SMS)                             │  │
+            │  │  ┌──────────────────────────────────┐  │  │
+            │  │  │  Application (use cases, ports)  │  │  │
+            │  │  │  ┌────────────────────────────┐  │  │  │
+            │  │  │  │  Domain (entities, rules)  │  │  │  │
+            │  │  │  └────────────────────────────┘  │  │  │
+            │  │  └──────────────────────────────────┘  │  │
+            │  └────────────────────────────────────────┘  │
+            └──────────────────────────────────────────────┘
+```
+
+- **Domain** references nothing of ours.
+- **Application** references Domain and Contracts. It declares the ports it needs (`IApplicationDbContext`, `IIdentityService`, `IAccessTokenIssuer`, `ISmsSender`, `ICurrentUser`, `ITenantContext`) and returns `Result` values instead of HTTP responses.
+- **Infrastructure** implements those ports. Its adapters are `internal`; only `AddInfrastructure` is public.
+- **Api** maps HTTP to use cases. Only `Program.cs`, the composition root, touches Infrastructure.
+- **Web** talks to the API only through `LandAdmin.Client`.
+
+`tests/LandAdmin.Architecture.Tests` enforces each rule.
 
 ## Run it locally
 

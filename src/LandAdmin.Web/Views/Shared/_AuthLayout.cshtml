@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>@ViewData["Title"] · Land Admin</title>
+    <partial name="_Head" />
+</head>
+<body>
+<div class="auth">
+    <aside class="auth-aside">
+        <a class="logo" asp-controller="Home" asp-action="Index"><span class="logo-mark"><i class="bi bi-geo-alt-fill"></i></span>LAND ADMIN</a>
+        <h2>@(ViewData["AsideTitle"] ?? "Land services, from search to certificate.")</h2>
+        <p>@(ViewData["AsideText"] ?? "One account works with your state ministry and with every estate you buy from.")</p>
+        <ul class="points">
+            <li><i class="bi bi-check-circle-fill"></i>Search land and verify titles with a QR code</li>
+            <li><i class="bi bi-check-circle-fill"></i>Apply for a Certificate of Occupancy and track it</li>
+            <li><i class="bi bi-check-circle-fill"></i>Buy a plot and pay by instalments</li>
+            <li><i class="bi bi-check-circle-fill"></i>Survey with phone GPS or an RTK receiver</li>
+        </ul>
+        <div class="small" style="color:#7F948A"><i class="bi bi-shield-lock me-1"></i>Protected with sign-in lockout, phone confirmation and an audit trail.</div>
+    </aside>
+    <main class="auth-main">
+        <div class="auth-card">
+            <a class="logo d-lg-none mb-4" asp-controller="Home" asp-action="Index"><span class="logo-mark"><i class="bi bi-geo-alt-fill"></i></span>LAND ADMIN</a>
+            <partial name="_Flash" />
+            @RenderBody()
+        </div>
+    </main>
+</div>
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
