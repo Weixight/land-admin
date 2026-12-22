@@ -1,4 +1,4 @@
-namespace LandAdmin.Api.Auth;
+namespace LandAdmin.Infrastructure.Authentication;
 
 public sealed class JwtOptions
 {
@@ -11,12 +11,4 @@ public sealed class JwtOptions
     public string SigningKey { get; set; } = "";
     public int AccessTokenMinutes { get; set; } = 15;
     public int RefreshTokenDays { get; set; } = 30;
-}
-
-internal static class AppClaims
-{
-    public const string Subject = "sub";
-    public const string Email = "email";
-    public const string Name = "name";
-    public const string PlatformAdmin = "platform_admin";
 }

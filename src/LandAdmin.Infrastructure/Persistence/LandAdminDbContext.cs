@@ -1,9 +1,11 @@
 using System.Linq.Expressions;
+using LandAdmin.Application.Common.Interfaces;
+using LandAdmin.Application.Common.Tenancy;
 using LandAdmin.Domain.Audit;
 using LandAdmin.Domain.Common;
+using LandAdmin.Domain.Identity;
 using LandAdmin.Domain.Tenancy;
 using LandAdmin.Infrastructure.Identity;
-using LandAdmin.Infrastructure.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 namespace LandAdmin.Infrastructure.Persistence;
 
 public sealed class LandAdminDbContext(DbContextOptions<LandAdminDbContext> options, ITenantContext tenant)
-    : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options)
+    : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options), IApplicationDbContext
 {
     public const string TenantFilter = "Tenant";
 
@@ -20,6 +22,10 @@ public sealed class LandAdminDbContext(DbContextOptions<LandAdminDbContext> opti
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<PhoneOtp> PhoneOtps => Set<PhoneOtp>();
+
+    public IQueryable<TenantMembership> MembershipsInAllTenants => TenantMemberships.IgnoreQueryFilters([TenantFilter]);
+
+    Task<int> IApplicationDbContext.SaveChangesAsync(CancellationToken ct) => SaveChangesAsync(ct);
 
     /// <summary>
     /// Read by the query filters on every query. With no tenant set, tenant-owned tables return

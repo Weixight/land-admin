@@ -1,4 +1,4 @@
-namespace LandAdmin.Infrastructure.Identity;
+namespace LandAdmin.Domain.Identity;
 
 /// <summary>A refresh token, stored only as a SHA-256 hash. Each use rotates it.</summary>
 public sealed class RefreshToken

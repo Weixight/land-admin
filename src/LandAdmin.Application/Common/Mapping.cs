@@ -1,8 +1,8 @@
+using LandAdmin.Application.Common.Models;
 using LandAdmin.Contracts;
 using LandAdmin.Domain.Tenancy;
-using LandAdmin.Infrastructure.Identity;
 
-namespace LandAdmin.Api.Common;
+namespace LandAdmin.Application.Common;
 
 internal static class Mapping
 {
@@ -22,6 +22,6 @@ internal static class Mapping
     public static TenantDto ToDto(this Tenant t, string? parentSlug) =>
         new(t.Id, t.Slug, t.Name, t.Kind.ToString(), t.Branding.ToDto(), parentSlug);
 
-    public static UserProfile ToProfile(this AppUser u) =>
-        new(u.Id, u.FullName, u.Email ?? "", u.PhoneNumber, u.PhoneNumberConfirmed, u.KycStatus.ToString(), u.IsPlatformAdmin);
+    public static UserProfile ToProfile(this UserAccount u) =>
+        new(u.Id, u.FullName, u.Email, u.PhoneNumber, u.PhoneConfirmed, u.KycStatus.ToString(), u.IsPlatformAdmin);
 }

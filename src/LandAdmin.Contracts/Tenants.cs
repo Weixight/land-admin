@@ -16,3 +16,6 @@ public sealed record WorkspaceDto(TenantDto Tenant, IReadOnlyList<string> Roles)
 public sealed record MemberDto(Guid UserId, string FullName, string Email, IReadOnlyList<string> Roles);
 public sealed record GrantRoleRequest(string Email, string Role);
 public sealed record JoinTenantRequest(string Role);
+
+/// <summary>One line of a tenant's audit trail, newest first.</summary>
+public sealed record AuditEntryDto(DateTimeOffset CreatedAt, Guid? ActorUserId, string? ActorName, string Action, string EntityType, string? EntityId, string? Remarks);

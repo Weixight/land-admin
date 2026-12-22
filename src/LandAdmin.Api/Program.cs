@@ -1,42 +1,18 @@
 using System.Threading.RateLimiting;
-using LandAdmin.Api.Audit;
-using LandAdmin.Api.Auth;
+using LandAdmin.Api.Endpoints;
 using LandAdmin.Api.Tenancy;
+using LandAdmin.Application;
+using LandAdmin.Application.Common.Interfaces;
 using LandAdmin.Infrastructure;
 using LandAdmin.Infrastructure.Seeding;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Composition root: the inner layers first, then what only the web host can provide.
+builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<CurrentUser>();
-builder.Services.AddScoped<AuditLog>();
-builder.Services.AddScoped<TokenService>();
-builder.Services.AddScoped<PhoneVerification>();
-builder.Services.AddSingleton<ISmsSender, LoggingSmsSender>();
-
-builder.Services.AddOptions<JwtOptions>().Bind(builder.Configuration.GetSection(JwtOptions.Section))
-    .Validate(o => o.SigningKey.Length >= 32, "Jwt:SigningKey must be at least 32 characters.")
-    .ValidateOnStart();
-
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
-builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-    .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
-    {
-        bearer.MapInboundClaims = false;
-        bearer.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidIssuer = jwt.Value.Issuer,
-            ValidAudience = jwt.Value.Audience,
-            IssuerSigningKey = TokenService.SigningKey(jwt.Value),
-            ValidateIssuerSigningKey = true,
-            ClockSkew = TimeSpan.FromSeconds(30),
-            NameClaimType = AppClaims.Name,
-        };
-    });
+builder.Services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<CurrentUser>());
 builder.Services.AddAuthorization();
 
 builder.Services.AddRateLimiter(o =>
@@ -51,7 +27,7 @@ builder.Services.AddRateLimiter(o =>
         }));
 });
 
-// The Flutter web build calls the API from the browser, so its origin must be allowed.
+// Browser clients on other origins (none yet: the web app calls the API from its server).
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
 {

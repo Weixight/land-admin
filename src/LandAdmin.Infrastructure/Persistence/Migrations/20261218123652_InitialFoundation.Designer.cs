@@ -224,7 +224,7 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
-            modelBuilder.Entity("LandAdmin.Infrastructure.Identity.PhoneOtp", b =>
+            modelBuilder.Entity("LandAdmin.Domain.Identity.PhoneOtp", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -262,7 +262,7 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                     b.ToTable("phone_otps", (string)null);
                 });
 
-            modelBuilder.Entity("LandAdmin.Infrastructure.Identity.RefreshToken", b =>
+            modelBuilder.Entity("LandAdmin.Domain.Identity.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -503,7 +503,7 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("LandAdmin.Infrastructure.Identity.PhoneOtp", b =>
+            modelBuilder.Entity("LandAdmin.Domain.Identity.PhoneOtp", b =>
                 {
                     b.HasOne("LandAdmin.Infrastructure.Identity.AppUser", null)
                         .WithMany()
@@ -512,7 +512,7 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("LandAdmin.Infrastructure.Identity.RefreshToken", b =>
+            modelBuilder.Entity("LandAdmin.Domain.Identity.RefreshToken", b =>
                 {
                     b.HasOne("LandAdmin.Infrastructure.Identity.AppUser", null)
                         .WithMany()

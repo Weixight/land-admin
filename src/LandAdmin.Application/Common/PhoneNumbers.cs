@@ -1,8 +1,8 @@
 using System.Text.RegularExpressions;
 
-namespace LandAdmin.Api.Common;
+namespace LandAdmin.Application.Common;
 
-internal static partial class PhoneNumbers
+public static partial class PhoneNumbers
 {
     /// <summary>
     /// Normalises a phone number to E.164. Nigerian local numbers (080..., 070..., 090...) become +234...

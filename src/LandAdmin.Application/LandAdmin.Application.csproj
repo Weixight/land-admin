@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Application layer (the use cases). It depends inward only: on Domain, and on Contracts for the
+    request and response shapes it returns. It declares the ports (interfaces) that Infrastructure
+    implements, so it never references EF Core's SQL Server provider, ASP.NET Core or Identity.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\LandAdmin.Domain\LandAdmin.Domain.csproj" />
+    <ProjectReference Include="..\LandAdmin.Contracts\LandAdmin.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LandAdmin.Application.Tests" />
+  </ItemGroup>
+</Project>

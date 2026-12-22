@@ -1,11 +1,9 @@
-namespace LandAdmin.Api.Auth;
+using LandAdmin.Application.Common.Interfaces;
+using Microsoft.Extensions.Logging;
 
-/// <summary>Sends SMS. A Termii or Africa's Talking implementation replaces the logging one in production.</summary>
-public interface ISmsSender
-{
-    Task SendAsync(string phoneNumber, string message, CancellationToken ct);
-}
+namespace LandAdmin.Infrastructure.Messaging;
 
+/// <summary>Writes the SMS to the log instead of sending it. For development until an SMS provider is set up.</summary>
 internal sealed class LoggingSmsSender(ILogger<LoggingSmsSender> log) : ISmsSender
 {
     public Task SendAsync(string phoneNumber, string message, CancellationToken ct)

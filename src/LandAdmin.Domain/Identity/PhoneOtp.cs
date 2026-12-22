@@ -1,4 +1,4 @@
-namespace LandAdmin.Infrastructure.Identity;
+namespace LandAdmin.Domain.Identity;
 
 /// <summary>A one-time code sent by SMS to confirm a phone number. Stored as a hash.</summary>
 public sealed class PhoneOtp

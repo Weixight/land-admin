@@ -1,8 +1,8 @@
 using LandAdmin.Api.Common;
+using LandAdmin.Application.Common.Models;
+using LandAdmin.Application.Common.Tenancy;
+using LandAdmin.Application.Tenants;
 using LandAdmin.Contracts;
-using LandAdmin.Infrastructure.Persistence;
-using LandAdmin.Infrastructure.Tenancy;
-using Microsoft.EntityFrameworkCore;
 
 namespace LandAdmin.Api.Tenancy;
 
@@ -12,34 +12,22 @@ namespace LandAdmin.Api.Tenancy;
 /// </summary>
 internal sealed class TenantResolutionMiddleware(RequestDelegate next)
 {
-    public async Task InvokeAsync(HttpContext http, LandAdminDbContext db, TenantContext tenant, CurrentUser user)
+    public async Task InvokeAsync(HttpContext http, TenantDirectory directory, Membership membership, ITenantContext tenant, CurrentUser user)
     {
         user.SetPrincipal(http.User);
 
         var slug = http.Request.Headers[TenantHeader.Name].ToString().Trim().ToLowerInvariant();
         if (slug.Length > 0)
         {
-            var found = await db.Tenants.AsNoTracking()
-                .Where(t => t.Slug == slug && t.IsActive)
-                .Select(t => new { t.Id, t.Slug })
-                .FirstOrDefaultAsync(http.RequestAborted);
-
+            var found = await directory.FindActiveAsync(slug, http.RequestAborted);
             if (found is null)
             {
-                await Problems.NotFound($"No active tenant '{slug}'.").ExecuteAsync(http);
+                await Error.NotFound($"No active tenant '{slug}'.").ToProblem().ExecuteAsync(http);
                 return;
             }
 
             tenant.Set(found.Id, found.Slug);
-
-            if (user.UserId is { } userId)
-            {
-                var roles = await db.TenantMemberships.AsNoTracking()
-                    .Where(m => m.UserId == userId)
-                    .Select(m => m.Role)
-                    .ToListAsync(http.RequestAborted);
-                user.SetRoles(roles);
-            }
+            if (user.UserId is { } userId) user.SetRoles(await membership.RolesOfAsync(userId, http.RequestAborted));
         }
 
         await next(http);

@@ -1,6 +1,7 @@
 using LandAdmin.Api.Common;
+using LandAdmin.Application.Common.Models;
+using LandAdmin.Application.Common.Tenancy;
 using LandAdmin.Domain.Tenancy;
-using LandAdmin.Infrastructure.Tenancy;
 
 namespace LandAdmin.Api.Tenancy;
 
@@ -16,10 +17,10 @@ internal static class TenantEndpointFilters
         {
             var sp = ctx.HttpContext.RequestServices;
             if (sp.GetRequiredService<ITenantContext>().TenantId is null)
-                return Problems.BadRequest($"This call needs the {Contracts.TenantHeader.Name} header.");
+                return Error.BadRequest($"This call needs the {Contracts.TenantHeader.Name} header.").ToProblem();
 
             if (roles.Length > 0 && !sp.GetRequiredService<CurrentUser>().HasAnyRole(roles))
-                return Problems.Forbidden($"Needs one of these roles in this tenant: {string.Join(", ", roles)}.");
+                return Error.Forbidden($"Needs one of these roles in this tenant: {string.Join(", ", roles)}.").ToProblem();
 
             return await next(ctx);
         });
@@ -29,5 +30,5 @@ internal static class TenantEndpointFilters
         builder.AddEndpointFilter(async (ctx, next) =>
             ctx.HttpContext.RequestServices.GetRequiredService<CurrentUser>().IsPlatformAdmin
                 ? await next(ctx)
-                : Problems.Forbidden("Only a platform administrator can do this."));
+                : Error.Forbidden("Only a platform administrator can do this.").ToProblem());
 }

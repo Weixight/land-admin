@@ -1,4 +1,5 @@
 using LandAdmin.Domain.Audit;
+using LandAdmin.Domain.Identity;
 using LandAdmin.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
