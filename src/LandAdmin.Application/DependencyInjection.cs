@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<AuthService>();
         services.AddScoped<TenantDirectory>();
         services.AddScoped<Membership>();
+        services.AddScoped<PlotSizes>();
         services.AddScoped<LandRegister>();
         services.AddScoped<BoundaryChecks>();
         services.AddScoped<LandSurveys>();

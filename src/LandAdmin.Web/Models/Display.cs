@@ -62,6 +62,12 @@ public static class Display
         "member.role_granted" => $"granted the {RoleLabels.For(e.Remarks ?? "")} role",
         "member.role_revoked" => $"removed the {RoleLabels.For(e.Remarks ?? "")} role",
         "member.joined" => $"joined as {RoleLabels.For(e.Remarks ?? "")}",
+        "settings.plot_sizes_changed" => $"changed the plot sizes: {e.Remarks}",
+        "land.added" => $"added the land {e.Remarks}",
+        "land.allotted" => $"allotted {e.Remarks}",
+        "survey.submitted" => $"sent a survey of {e.Remarks}",
+        "survey.signed" => $"signed the survey of {e.Remarks}",
+        "survey.returned" => $"returned the survey of {e.Remarks}",
         _ => e.Action.Replace('.', ' ').Replace('_', ' '),
     };
 
@@ -71,6 +77,9 @@ public static class Display
         "member.role_granted" => "bi-person-plus",
         "member.role_revoked" => "bi-person-dash",
         "member.joined" => "bi-box-arrow-in-right",
+        "settings.plot_sizes_changed" or "land.allotted" => "bi-bounding-box",
+        "land.added" => "bi-geo-alt",
+        "survey.submitted" or "survey.signed" or "survey.returned" => "bi-rulers",
         _ => "bi-clock-history",
     };
 

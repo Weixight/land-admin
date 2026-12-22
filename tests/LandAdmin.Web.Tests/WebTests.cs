@@ -110,4 +110,34 @@ public sealed class WebTests(WebFactory web)
         Assert.Equal("/", res.RequestMessage!.RequestUri!.AbsolutePath);
         Assert.DoesNotContain("Activity log</h1>", await res.Content.ReadAsStringAsync());
     }
+
+    [Fact]
+    public async Task An_administrator_manages_their_estates_plot_sizes()
+    {
+        var browser = web.Browser();
+        await browser.SubmitAsync("/account/login", "/account/login", new() { ["Email"] = ApiFactory.AdminEmail, ["Password"] = ApiFactory.AdminPassword });
+        await browser.SubmitAsync("/", "/Home/Select", new() { ["slug"] = "greenfield-estate" });
+        Task<string> Page(HttpResponseMessage r) => r.Content.ReadAsStringAsync();
+        static string Decode(string html) => WebUtility.HtmlDecode(html);
+
+        var html = Decode(await browser.GetStringAsync("/plot-sizes"));
+        Assert.Contains("60 × 120 ft", html);
+        Assert.DoesNotContain("50 × 100 ft", html);
+
+        html = Decode(await Page(await browser.SubmitAsync("/plot-sizes", "/plot-sizes/add", new() { ["WidthFeet"] = "50", ["DepthFeet"] = "100" })));
+        Assert.Contains("Plot size added.", html);
+        var id = System.Text.RegularExpressions.Regex.Match(html, "/plot-sizes/([0-9a-f-]{36})/standard").Groups[1].Value;
+
+        html = Decode(await Page(await browser.SubmitAsync("/plot-sizes", $"/plot-sizes/{id}", new() { ["Name"] = "Small plot", ["SquareMetres"] = "450.5" })));
+        Assert.Contains("Small plot", html);
+        Assert.Contains("450.5 m²", html);
+        html = Decode(await Page(await browser.SubmitAsync("/plot-sizes", $"/plot-sizes/{id}/standard", new())));
+        Assert.DoesNotContain($"/plot-sizes/{id}/remove", html);
+        html = Decode(await Page(await browser.SubmitAsync("/plot-sizes", "/plot-sizes/add", new() { ["SquareMetres"] = "3" })));
+        Assert.Contains("between 50 and 100,000", html);
+
+        // Another ministry keeps its own list.
+        await browser.SubmitAsync("/", "/Home/Select", new() { ["slug"] = "oyo" });
+        Assert.DoesNotContain("Small plot", await browser.GetStringAsync("/plot-sizes"));
+    }
 }

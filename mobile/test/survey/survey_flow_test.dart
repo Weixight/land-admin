@@ -13,11 +13,11 @@ import 'package:material_ui/material_ui.dart';
 import '../fakes.dart';
 
 const _plot = {
-  'id': 'plot-1', 'parentId': 'land-1', 'kind': 'Allotment', 'reference': 'B-07', 'name': '', 'plotSquareMetres': 668.901888,
+  'id': 'plot-1', 'parentId': 'land-1', 'kind': 'Allotment', 'reference': 'B-07', 'name': '', 'plotSizeName': '60 × 120 ft', 'plotSquareMetres': 668.901888,
   'allottedSize': {'quantity': 1, 'unit': 'Plot'}, 'allottedSquareMetres': 668.901888, 'surveyedSquareMetres': null, 'signedSurveyId': null, 'allotmentCount': 0,
 };
 const _whole = {
-  'id': 'land-1', 'parentId': null, 'kind': 'WholeLand', 'reference': 'GFE-1', 'name': 'Greenfield Phase 1', 'plotSquareMetres': 668.901888,
+  'id': 'land-1', 'parentId': null, 'kind': 'WholeLand', 'reference': 'GFE-1', 'name': 'Greenfield Phase 1', 'plotSizeName': '60 × 120 ft', 'plotSquareMetres': 668.901888,
   'allottedSize': null, 'allottedSquareMetres': null, 'surveyedSquareMetres': 375900.8, 'signedSurveyId': 's0', 'allotmentCount': 1,
 };
 
@@ -95,7 +95,7 @@ void main() {
     expect(find.text('375,900.8 m²'), findsOneWidget);
     expect(find.text('92.887'), findsOneWidget); // acres
     expect(find.text('560.967 plots\n92.722 acres\n37.523 hectares'), findsOneWidget);
-    expect(find.text('Allotted 1 plot\nNot surveyed yet'), findsOneWidget);
+    expect(find.text('Allotted 1 plot of 60 × 120 ft\nNot surveyed yet'), findsOneWidget);
   });
 
   testWidgets('an allotment is measured with a receiver, checked, sent, and kept if the network is down', (tester) async {
@@ -147,6 +147,29 @@ void main() {
     expect(find.text('Sign survey'), findsNothing);
     expect(storage.values.keys.where((k) => k.contains('draft.plot-1')), isEmpty);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('allotting offers the plot sizes the estate set', (tester) async {
+    final (api, _) = await open(tester);
+    api.on('GET', '/api/tenant/plot-sizes', (_) => FakeApi.json([
+          {'id': 'p1', 'name': '60 × 120 ft', 'squareMetres': 668.901888, 'isStandard': true},
+          {'id': 'p2', 'name': '50 × 100 ft', 'squareMetres': 464.5152, 'isStandard': false},
+        ]));
+    Map<String, dynamic>? sent;
+    api.on('POST', '/api/tenant/land/land-1/allotments', (r) {
+      sent = jsonDecode(r.body) as Map<String, dynamic>;
+      return FakeApi.json(_plot, 201);
+    });
+    await tap(tester, find.byKey(const Key('open-land')));
+    await tap(tester, find.textContaining('GFE-1'));
+    await tap(tester, find.byKey(const Key('add-allotment')));
+    expect(find.text('That is 668.9 m², at 60 × 120 ft each'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('reference')), 'B-08');
+    await tester.enterText(find.byKey(const Key('quantity')), '2');
+    await tap(tester, find.text('50 × 100 ft'));
+    expect(find.text('That is 929 m², at 50 × 100 ft each'), findsOneWidget);
+    await tap(tester, find.byKey(const Key('save')));
+    expect(sent, {'reference': 'B-08', 'name': '', 'size': {'quantity': 2.0, 'unit': 'Plot'}, 'plotSizeId': 'p2'});
   });
 
   testWidgets('a phone survey is marked indicative with its real uncertainty', (tester) async {

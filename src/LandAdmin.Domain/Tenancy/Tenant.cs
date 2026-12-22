@@ -6,6 +6,8 @@ namespace LandAdmin.Domain.Tenancy;
 
 public sealed partial class Tenant : Entity
 {
+    private readonly List<PlotSize> _plotSizes = [];
+
     private Tenant() { }
 
     public Tenant(string slug, string name, TenantKind kind, TenantBranding branding, Guid? parentStateTenantId = null)
@@ -20,6 +22,10 @@ public sealed partial class Tenant : Entity
         Kind = kind;
         Branding = branding;
         ParentStateTenantId = parentStateTenantId;
+
+        var standard = PlotSize.Standard();
+        _plotSizes.Add(standard);
+        StandardPlotSizeId = standard.Id;
     }
 
     /// <summary>Short id used in URLs and the X-Tenant header, e.g. "oyo" or "greenfield-estate".</summary>
@@ -35,14 +41,40 @@ public sealed partial class Tenant : Entity
     /// </summary>
     public Guid? ParentStateTenantId { get; private set; }
 
-    /// <summary>What one plot measures here. New land records copy it.</summary>
-    public double PlotSquareMetres { get; private set; } = LandArea.DefaultPlotSquareMetres;
+    /// <summary>The plot sizes allotted here, managed by this tenant's own administrator. There is always at least one.</summary>
+    public IReadOnlyList<PlotSize> PlotSizes => _plotSizes;
 
-    public void SetPlotSize(double squareMetres)
+    /// <summary>The size "one plot" means here unless another is chosen.</summary>
+    public PlotSize StandardPlotSize => _plotSizes.Single(p => p.Id == StandardPlotSizeId);
+    public Guid StandardPlotSizeId { get; private set; }
+
+    public PlotSize AddPlotSize(string? name, double? widthFeet, double? depthFeet, double? squareMetres)
     {
-        if (!LandArea.IsValidPlotSize(squareMetres))
-            throw new ArgumentException("A plot must be between 50 and 100,000 square metres.", nameof(squareMetres));
-        PlotSquareMetres = squareMetres;
+        var size = new PlotSize(name, widthFeet, depthFeet, squareMetres);
+        RequireFreeName(size.Name, except: null);
+        _plotSizes.Add(size);
+        return size;
+    }
+
+    /// <summary>Allotments already made keep the size they were made with.</summary>
+    public void ChangePlotSize(PlotSize size, string? name, double? widthFeet, double? depthFeet, double? squareMetres)
+    {
+        RequireFreeName(new PlotSize(name, widthFeet, depthFeet, squareMetres).Name, except: size);
+        size.Change(name, widthFeet, depthFeet, squareMetres);
+    }
+
+    public void MakeStandard(PlotSize size) => StandardPlotSizeId = size.Id;
+
+    public void RemovePlotSize(PlotSize size)
+    {
+        if (size.Id == StandardPlotSizeId) throw new InvalidOperationException("Make another size the standard one first.");
+        _plotSizes.Remove(size);
+    }
+
+    private void RequireFreeName(string name, PlotSize? except)
+    {
+        if (_plotSizes.Any(p => p != except && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
+            throw new ArgumentException($"There is already a plot size called {name}.");
     }
 
     public void Deactivate() => IsActive = false;

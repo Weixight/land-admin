@@ -74,7 +74,7 @@ public sealed class GeometryTests
     [Fact]
     public void Plots_acres_and_hectares_convert_exactly()
     {
-        Assert.Equal(668.901888, LandArea.DefaultPlotSquareMetres, 1e-9);
+        Assert.Equal(668.901888, PlotSize.Standard().SquareMetres, 1e-9);
         Assert.Equal(8093.7128448, LandArea.ToSquareMetres(2, AreaUnit.Acre, 1), 1e-9);
         Assert.Equal(15000, LandArea.ToSquareMetres(1.5, AreaUnit.Hectare, 1), 1e-9);
         Assert.Equal(1200, LandArea.ToSquareMetres(2, AreaUnit.Plot, 600), 1e-9);

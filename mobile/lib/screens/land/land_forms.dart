@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/api_client.dart';
+import '../../api/land_models.dart';
 import '../../survey/area_units.dart';
 import '../../widgets/form_page.dart';
 
@@ -82,9 +83,10 @@ Future<bool> addLand(BuildContext context, ApiClient api) {
   );
 }
 
-Future<bool> addAllotment(BuildContext context, ApiClient api, {required String landId, required double plotSize}) {
+Future<bool> addAllotment(BuildContext context, ApiClient api, {required String landId, required List<PlotSize> plotSizes}) {
   final reference = TextEditingController(), name = TextEditingController(), quantity = TextEditingController(text: '1');
   var unit = AreaUnit.plot;
+  var plot = plotSizes.first;
   return showFormSheet(
     context,
     title: 'Add an allotment',
@@ -102,6 +104,14 @@ Future<bool> addAllotment(BuildContext context, ApiClient api, {required String 
           for (final (u, label) in [(AreaUnit.plot, 'Plot'), (AreaUnit.acre, 'Acre'), (AreaUnit.hectare, 'Hectare'), (AreaUnit.squareMetre, 'm²')])
             ChoiceChip(label: Text(label), selected: unit == u, onSelected: (_) => setState(() => unit = u)),
         ]),
+        if (unit == AreaUnit.plot && plotSizes.length > 1) ...[
+          const SizedBox(height: 16),
+          const Text('Plot size'),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            for (final p in plotSizes) ChoiceChip(label: Text(p.name), selected: p == plot, onSelected: (_) => setState(() => plot = p)),
+          ]),
+        ],
         const SizedBox(height: 12),
         TextField(
           key: const Key('quantity'),
@@ -111,36 +121,9 @@ Future<bool> addAllotment(BuildContext context, ApiClient api, {required String 
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 8),
-        if (q != null && q > 0 && unit != AreaUnit.squareMetre) Text('That is ${formatNumber(q * unit.squareMetres(plotSize), 1)} m²'),
+        if (q != null && q > 0 && unit != AreaUnit.squareMetre) Text('That is ${formatNumber(q * unit.squareMetres(plot.squareMetres), 1)} m²${unit == AreaUnit.plot ? ', at ${plot.name} each' : ''}'),
       ]);
     },
-    save: () => api.allot(landId, reference.text, name.text, readNumber(quantity.text, 'Enter a size above zero.'), unit),
-  );
-}
-
-Future<bool> editPlotSize(BuildContext context, ApiClient api, double current) {
-  const squareMetresPerSquareFoot = 0.09290304;
-  final width = TextEditingController(), depth = TextEditingController(), area = TextEditingController(text: formatNumber(current, 4));
-  void fromFeet() {
-    final w = double.tryParse(width.text), d = double.tryParse(depth.text);
-    if (w != null && d != null) area.text = formatNumber(w * d * squareMetresPerSquareFoot, 4);
-  }
-
-  return showFormSheet(
-    context,
-    title: 'Size of one plot',
-    action: 'Save plot size',
-    fields: (_) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Used for land you add from now on. Land already recorded keeps its own plot size.'),
-      const SizedBox(height: 16),
-      Row(children: [
-        Expanded(child: TextField(controller: width, keyboardType: TextInputType.number, onChanged: (_) => fromFeet(), decoration: const InputDecoration(labelText: 'Width (ft)', hintText: '60'))),
-        const SizedBox(width: 12),
-        Expanded(child: TextField(controller: depth, keyboardType: TextInputType.number, onChanged: (_) => fromFeet(), decoration: const InputDecoration(labelText: 'Depth (ft)', hintText: '120'))),
-      ]),
-      const SizedBox(height: 12),
-      TextField(key: const Key('plot-size'), controller: area, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Square metres')),
-    ]),
-    save: () => api.setPlotSize(readNumber(area.text, 'Enter a size above zero.')),
+    save: () => api.allot(landId, reference.text, name.text, readNumber(quantity.text, 'Enter a size above zero.'), unit, plotSizeId: plot.id),
   );
 }

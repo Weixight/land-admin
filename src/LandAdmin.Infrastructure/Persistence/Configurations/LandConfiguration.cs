@@ -16,6 +16,7 @@ internal sealed class LandUnitConfiguration : IEntityTypeConfiguration<LandUnit>
         b.Property(l => l.Basis).HasConversion<string>().HasMaxLength(20);
         b.Property(l => l.Reference).HasMaxLength(60).IsRequired();
         b.Property(l => l.Name).HasMaxLength(200).IsRequired();
+        b.Property(l => l.PlotSizeName).HasMaxLength(60);
         b.Property(l => l.RowVersion).IsRowVersion();
         b.HasIndex(l => new { l.TenantId, l.Reference }).IsUnique();
         b.HasOne<Tenant>().WithMany().HasForeignKey(l => l.TenantId).OnDelete(DeleteBehavior.Restrict);

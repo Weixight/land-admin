@@ -86,6 +86,7 @@
                 @if (isAdmin)
                 {
                     <a class="side-link @Active("team")" asp-controller="Team" asp-action="Index"><i class="bi bi-people"></i>Team and roles</a>
+                    <a class="side-link @Active("plot-sizes")" asp-controller="PlotSizes" asp-action="Index"><i class="bi bi-bounding-box"></i>Plot sizes</a>
                 }
                 @if (canAudit)
                 {

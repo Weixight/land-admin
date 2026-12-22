@@ -7,6 +7,18 @@ import '../survey/survey_draft.dart';
 
 double? _double(Object? v) => (v as num?)?.toDouble();
 
+/// A size of plot that a ministry or estate allots.
+class PlotSize {
+  PlotSize.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        squareMetres = _double(j['squareMetres'])!;
+
+  final String id;
+  final String name;
+  final double squareMetres;
+}
+
 /// An entire parcel, or one allotment inside it.
 class Land {
   Land.fromJson(Map<String, dynamic> j)
@@ -14,6 +26,7 @@ class Land {
         parentId = j['parentId'] as String?,
         reference = j['reference'] as String,
         name = j['name'] as String,
+        plotSizeName = j['plotSizeName'] as String,
         plotSize = _double(j['plotSquareMetres'])!,
         allottedQuantity = _double((j['allottedSize'] as Map<String, dynamic>?)?['quantity']),
         allottedUnit = j['allottedSize'] == null ? null : AreaUnit.parse((j['allottedSize'] as Map<String, dynamic>)['unit'] as String),
@@ -29,6 +42,7 @@ class Land {
 
   /// Square metres in one plot on this land.
   final double plotSize;
+  final String plotSizeName;
   final double? allottedQuantity;
   final AreaUnit? allottedUnit;
 
@@ -37,6 +51,9 @@ class Land {
   final double? surveyed;
   final String? signedSurveyId;
   final int allotmentCount;
+
+  /// For example "2 plots of 60 × 120 ft" or "1.5 acres".
+  String get allottedText => '${allottedUnit!.formatQuantity(allottedQuantity!)}${allottedUnit == AreaUnit.plot ? ' of $plotSizeName' : ''}';
 
   bool get isAllotment => parentId != null;
   String get title => name.isEmpty ? reference : '$reference · $name';

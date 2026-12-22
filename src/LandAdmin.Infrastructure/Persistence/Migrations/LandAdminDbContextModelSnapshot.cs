@@ -271,7 +271,11 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ParentId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<double>("PlotSquareMetres")
+                    b.Property<string>("PlotSizeName")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<double?>("PlotSquareMetres")
                         .HasColumnType("float");
 
                     b.Property<double?>("Quantity")
@@ -334,15 +338,13 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ParentStateTenantId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<double>("PlotSquareMetres")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("float")
-                        .HasDefaultValue(668.9018880000001);
-
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
+
+                    b.Property<Guid>("StandardPlotSizeId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
 
@@ -724,6 +726,39 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ParentStateTenantId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.OwnsMany("LandAdmin.Domain.Land.PlotSize", "PlotSizes", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<double?>("DepthFeet")
+                                .HasColumnType("float");
+
+                            b1.Property<string>("Name")
+                                .IsRequired()
+                                .HasMaxLength(60)
+                                .HasColumnType("nvarchar(60)");
+
+                            b1.Property<double>("SquareMetres")
+                                .HasColumnType("float");
+
+                            b1.Property<Guid>("TenantId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<double?>("WidthFeet")
+                                .HasColumnType("float");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("TenantId", "Name")
+                                .IsUnique();
+
+                            b1.ToTable("plot_sizes", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("TenantId");
+                        });
+
                     b.OwnsOne("LandAdmin.Domain.Tenancy.TenantBranding", "Branding", b1 =>
                         {
                             b1.Property<Guid>("TenantId")
@@ -774,6 +809,8 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
 
                     b.Navigation("Branding")
                         .IsRequired();
+
+                    b.Navigation("PlotSizes");
                 });
 
             modelBuilder.Entity("LandAdmin.Domain.Tenancy.TenantMembership", b =>

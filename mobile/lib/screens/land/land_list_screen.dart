@@ -53,24 +53,12 @@ class _LandListScreenState extends State<LandListScreen> {
     });
   }
 
-  Future<void> _plotSize() async {
-    final api = context.read<ApiClient>();
-    try {
-      final current = await api.plotSize();
-      if (mounted) await editPlotSize(context, api, current);
-    } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final workspace = context.watch<Session>().workspace;
     final lands = _lands;
     return Scaffold(
       appBar: AppBar(title: const Text('Land and surveys'), actions: [
-        if (workspace?.hasRole(Roles.administrator) ?? false)
-          IconButton(tooltip: 'Size of one plot', icon: const Icon(Icons.straighten), onPressed: _plotSize),
         IconButton(tooltip: 'Survey receiver', icon: const Icon(Icons.settings_input_antenna), onPressed: () => context.push('/receiver')),
       ]),
       floatingActionButton: (workspace?.hasAnyRole(Roles.measuresLand) ?? false)

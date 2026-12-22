@@ -1,17 +1,22 @@
 namespace LandAdmin.Contracts;
 
-/// <summary>What one plot measures in this ministry or estate. New land uses it; land already recorded keeps its own.</summary>
-public sealed record SurveySettingsDto(double PlotSquareMetres);
+/// <summary>A size of plot this ministry or estate allots. The standard one is what "one plot" means unless another is chosen.</summary>
+public sealed record PlotSizeDto(Guid Id, string Name, double? WidthFeet, double? DepthFeet, double SquareMetres, bool IsStandard);
+
+/// <summary>Give both sides in feet, or else the area. Without a name, the size itself is the name.</summary>
+public sealed record SavePlotSizeRequest(string? Name, double? WidthFeet, double? DepthFeet, double? SquareMetres);
 
 /// <summary>A size on the basis it was allotted: Plot, Acre, Hectare or SquareMetre.</summary>
 public sealed record LandSizeDto(double Quantity, string Unit);
 
-public sealed record CreateLandRequest(string Reference, string? Name, double? PlotSquareMetres = null);
-public sealed record CreateAllotmentRequest(string Reference, string? Name, LandSizeDto Size);
+public sealed record CreateLandRequest(string Reference, string? Name);
+
+/// <param name="PlotSizeId">Which of the estate's plot sizes to allot. The standard one if left out.</param>
+public sealed record CreateAllotmentRequest(string Reference, string? Name, LandSizeDto Size, Guid? PlotSizeId = null);
 
 /// <summary>An entire parcel (Kind WholeLand) or one allotment inside it (Kind Allotment).</summary>
 public sealed record LandDto(
-    Guid Id, Guid? ParentId, string Kind, string Reference, string Name, double PlotSquareMetres,
+    Guid Id, Guid? ParentId, string Kind, string Reference, string Name, string PlotSizeName, double PlotSquareMetres,
     LandSizeDto? AllottedSize, double? AllottedSquareMetres, double? SurveyedSquareMetres, Guid? SignedSurveyId, int AllotmentCount);
 
 /// <summary>A land with its allotments and surveys. The totals are for a whole land.</summary>

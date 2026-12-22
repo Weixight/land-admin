@@ -98,15 +98,13 @@ class ApiClient {
   Future<Land> addLand(String reference, String name) async => Land.fromJson(
       await _send('POST', 'api/tenant/land', body: {'reference': reference, 'name': name}, tenant: _requireTenant()) as Map<String, dynamic>);
 
-  Future<Land> allot(String landId, String reference, String name, double quantity, AreaUnit unit) async =>
+  Future<Land> allot(String landId, String reference, String name, double quantity, AreaUnit unit, {String? plotSizeId}) async =>
       Land.fromJson(await _send('POST', 'api/tenant/land/$landId/allotments',
-          body: {'reference': reference, 'name': name, 'size': {'quantity': quantity, 'unit': unit.apiName}}, tenant: _requireTenant()) as Map<String, dynamic>);
+          body: {'reference': reference, 'name': name, 'size': {'quantity': quantity, 'unit': unit.apiName}, 'plotSizeId': plotSizeId}, tenant: _requireTenant()) as Map<String, dynamic>);
 
-  Future<double> plotSize() async =>
-      ((await _send('GET', 'api/tenant/survey-settings', tenant: _requireTenant()) as Map<String, dynamic>)['plotSquareMetres'] as num).toDouble();
-
-  Future<void> setPlotSize(double squareMetres) =>
-      _send('PUT', 'api/tenant/survey-settings', body: {'plotSquareMetres': squareMetres}, tenant: _requireTenant());
+  /// The sizes this ministry or estate allots, the standard one first. Its administrator sets them on the web.
+  Future<List<PlotSize>> plotSizes() async =>
+      [for (final p in await _send('GET', 'api/tenant/plot-sizes', tenant: _requireTenant()) as List) PlotSize.fromJson(p as Map<String, dynamic>)];
 
   Future<Survey> submitSurvey(String landId, SurveyDraft draft) async =>
       Survey.fromJson(await _send('POST', 'api/tenant/land/$landId/surveys', body: draft.toJson(), tenant: _requireTenant()) as Map<String, dynamic>);

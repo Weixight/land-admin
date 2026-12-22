@@ -17,9 +17,15 @@ internal static class LandEndpoints
     {
         var api = app.MapGroup("/api/tenant").WithTags("Land and surveys").RequireAuthorization();
 
-        api.MapGet("/survey-settings", (LandRegister land, CancellationToken ct) => land.SettingsAsync(ct)).RequireTenant(CanView);
-        api.MapPut("/survey-settings", async (SurveySettingsDto req, LandRegister land, CancellationToken ct) =>
-            (await land.SetPlotSizeAsync(req, ct)).ToHttp()).RequireTenant(TenantRole.Administrator);
+        api.MapGet("/plot-sizes", (PlotSizes sizes, CancellationToken ct) => sizes.ListAsync(ct)).RequireTenant(CanView);
+        api.MapPost("/plot-sizes", async (SavePlotSizeRequest req, PlotSizes sizes, CancellationToken ct) =>
+            (await sizes.AddAsync(req, ct)).ToHttp()).RequireTenant(TenantRole.Administrator);
+        api.MapPut("/plot-sizes/{id:guid}", async (Guid id, SavePlotSizeRequest req, PlotSizes sizes, CancellationToken ct) =>
+            (await sizes.UpdateAsync(id, req, ct)).ToHttp()).RequireTenant(TenantRole.Administrator);
+        api.MapPost("/plot-sizes/{id:guid}/standard", async (Guid id, PlotSizes sizes, CancellationToken ct) =>
+            (await sizes.MakeStandardAsync(id, ct)).ToHttp()).RequireTenant(TenantRole.Administrator);
+        api.MapDelete("/plot-sizes/{id:guid}", async (Guid id, PlotSizes sizes, CancellationToken ct) =>
+            (await sizes.RemoveAsync(id, ct)).ToHttp()).RequireTenant(TenantRole.Administrator);
 
         api.MapGet("/land", (LandRegister land, CancellationToken ct) => land.ListAsync(ct)).RequireTenant(CanView);
         api.MapPost("/land", async (CreateLandRequest req, LandRegister land, CancellationToken ct) =>

@@ -9,23 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace LandAdmin.Application.Land;
 
 /// <summary>The lands a ministry or estate holds, and the allotments made from them.</summary>
-public sealed class LandRegister(IApplicationDbContext db, ITenantContext tenant, IIdentityService identity, AuditLog audit)
+public sealed class LandRegister(IApplicationDbContext db, ITenantContext tenant, IIdentityService identity, PlotSizes plotSizes, AuditLog audit)
 {
-    private const string BadPlotSize = "A plot must be between 50 and 100,000 square metres.";
-
-    public async Task<SurveySettingsDto> SettingsAsync(CancellationToken ct) =>
-        new(await db.Tenants.Where(t => t.Id == tenant.TenantId).Select(t => t.PlotSquareMetres).SingleAsync(ct));
-
-    public async Task<Result<SurveySettingsDto>> SetPlotSizeAsync(SurveySettingsDto req, CancellationToken ct)
-    {
-        if (!LandArea.IsValidPlotSize(req.PlotSquareMetres)) return Error.Validation("plotSquareMetres", BadPlotSize);
-        var t = await db.Tenants.SingleAsync(x => x.Id == tenant.TenantId, ct);
-        audit.Record("settings.plot_size_changed", "Tenant", t.Id.ToString(), $"{t.PlotSquareMetres:0.##} m² to {req.PlotSquareMetres:0.##} m²");
-        t.SetPlotSize(req.PlotSquareMetres);
-        await db.SaveChangesAsync(ct);
-        return new SurveySettingsDto(t.PlotSquareMetres);
-    }
-
     public async Task<IReadOnlyList<LandDto>> ListAsync(CancellationToken ct) =>
         await ToDtosAsync(db.LandUnits.Where(l => l.Kind == LandKind.WholeLand), ct);
 
@@ -51,10 +36,8 @@ public sealed class LandRegister(IApplicationDbContext db, ITenantContext tenant
     {
         if (tenant.TenantId is not { } tenantId) return Error.BadRequest($"This call needs the {TenantHeader.Name} header.");
         if (await ReferenceProblemAsync(req.Reference, req.Name, ct) is { } problem) return problem;
-        var plot = req.PlotSquareMetres ?? (await SettingsAsync(ct)).PlotSquareMetres;
-        if (!LandArea.IsValidPlotSize(plot)) return Error.Validation("plotSquareMetres", BadPlotSize);
 
-        var land = LandUnit.Whole(tenantId, req.Reference, req.Name ?? "", plot);
+        var land = LandUnit.Whole(tenantId, req.Reference, req.Name ?? "");
         db.LandUnits.Add(land);
         audit.Record("land.added", "Land", land.Id.ToString(), land.Reference);
         await db.SaveChangesAsync(ct);
@@ -72,13 +55,17 @@ public sealed class LandRegister(IApplicationDbContext db, ITenantContext tenant
         if (!double.IsFinite(req.Size!.Quantity) || req.Size.Quantity <= 0)
             return Error.Validation("size", "The size must be more than zero.");
 
-        var allotment = parent.Allot(req.Reference, req.Name ?? "", req.Size.Quantity, unit);
+        var here = await plotSizes.CurrentAsync(ct);
+        var plot = here.PlotSizes.FirstOrDefault(p => p.Id == (req.PlotSizeId ?? here.StandardPlotSizeId));
+        if (plot is null) return Error.Validation("plotSizeId", "That plot size is no longer offered here. Refresh and choose again.");
+
+        var allotment = parent.Allot(req.Reference, req.Name ?? "", req.Size.Quantity, unit, plot);
         var detail = (await GetAsync(parentId, ct)).Value!;
         if (detail.RemainingSquareMetres is { } left && allotment.AllottedSquareMetres > left + 0.01)
             return Error.Conflict($"Only {Math.Max(0, left):#,0} m² of {parent.Reference} is left. This allotment needs {allotment.AllottedSquareMetres:#,0} m².");
 
         db.LandUnits.Add(allotment);
-        audit.Record("land.allotted", "Land", allotment.Id.ToString(), $"{allotment.Reference} from {parent.Reference}: {req.Size.Quantity:0.####} {unit}");
+        audit.Record("land.allotted", "Land", allotment.Id.ToString(), $"{allotment.Reference} from {parent.Reference}: {req.Size.Quantity:0.####} {unit}{(unit == AreaUnit.Plot ? $" of {plot.Name}" : "")}");
         try
         {
             await db.SaveChangesAsync(ct);
@@ -102,13 +89,15 @@ public sealed class LandRegister(IApplicationDbContext db, ITenantContext tenant
 
     private async Task<IReadOnlyList<LandDto>> ToDtosAsync(IQueryable<LandUnit> lands, CancellationToken ct)
     {
+        var standard = (await plotSizes.CurrentAsync(ct)).StandardPlotSize;
         var rows = await lands.AsNoTracking().OrderBy(l => l.Reference).Select(l => new
         {
             Land = l,
             Surveyed = db.BoundarySurveys.Where(s => s.Id == l.SignedSurveyId).Select(s => (double?)s.SquareMetres).FirstOrDefault(),
             Allotments = db.LandUnits.Count(a => a.ParentId == l.Id),
         }).ToListAsync(ct);
-        return rows.Select(r => new LandDto(r.Land.Id, r.Land.ParentId, r.Land.Kind.ToString(), r.Land.Reference, r.Land.Name, r.Land.PlotSquareMetres,
+        return rows.Select(r => new LandDto(r.Land.Id, r.Land.ParentId, r.Land.Kind.ToString(), r.Land.Reference, r.Land.Name,
+            r.Land.PlotSizeName ?? standard.Name, r.Land.PlotSquareMetres ?? standard.SquareMetres,
             r.Land.Quantity is { } q ? new LandSizeDto(q, r.Land.Basis.ToString()!) : null,
             r.Land.AllottedSquareMetres, r.Surveyed, r.Land.SignedSurveyId, r.Allotments)).ToList();
     }

@@ -87,7 +87,7 @@ Staff measure an entire parcel, or an allotment inside it, from **Land and surve
 - **Grading.** `TitleGradeRules` in the Domain project holds the limits. The server applies them and works out the area itself; the phone's figures are a preview. **The limits are working values. Have the Surveyor-General or a registered surveyor confirm them before live use.**
 - **Clashes.** A survey can't be signed if it overlaps a neighbouring signed boundary, or leaves its parent land, by a strip wider than 10 cm.
 - **Coordinates** are WGS 84 and UTM on WGS 84. They are not converted to the Minna datum, because the published conversion is only good to several metres.
-- **Plot size** is 60 ft by 120 ft (668.9 m²) until a tenant's administrator changes it. Each land keeps the size it was recorded with.
+- **Plot sizes** belong to each ministry or estate. Its administrator manages the list, and picks the standard size, under **Plot sizes** in the web app; the mobile app reads it from the API. A new tenant starts with 60 ft by 120 ft (668.9 m²). An allotment keeps the size it was made with.
 
 The surveyor's licence number is recorded as typed; it is not checked against a register.
 

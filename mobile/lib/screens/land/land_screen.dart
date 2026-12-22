@@ -120,6 +120,16 @@ class _LandScreenState extends State<LandScreen> {
     if (mounted) await _capture();
   }
 
+  Future<void> _allot() async {
+    final api = context.read<ApiClient>();
+    try {
+      final sizes = await api.plotSizes();
+      if (mounted && await addAllotment(context, api, landId: widget.landId, plotSizes: sizes)) await _load();
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   Future<void> _discard() async {
     final sure = await showDialog<bool>(
       context: context,
@@ -183,9 +193,7 @@ class _LandScreenState extends State<LandScreen> {
               if (canMeasure)
                 TextButton.icon(
                     key: const Key('add-allotment'),
-                    onPressed: () async {
-                      if (await addAllotment(context, context.read<ApiClient>(), landId: land.id, plotSize: land.plotSize)) await _load();
-                    },
+                    onPressed: _allot,
                     icon: const Icon(Icons.add),
                     label: const Text('Add')),
             ]),
@@ -194,7 +202,7 @@ class _LandScreenState extends State<LandScreen> {
               Card(
                 child: ListTile(
                   title: Text(a.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text('Allotted ${a.allottedUnit!.formatQuantity(a.allottedQuantity!)}\n'
+                  subtitle: Text('Allotted ${a.allottedText}\n'
                       '${a.surveyed == null ? 'Not surveyed yet' : 'Surveyed ${a.allottedUnit!.format(a.surveyed!, a.plotSize)}'}'),
                   trailing: a.surveyed == null ? const Icon(Icons.chevron_right) : const Tag('Signed', tone: Tone.good),
                   onTap: () => _go('/land/${a.id}'),
@@ -223,7 +231,7 @@ class _LandScreenState extends State<LandScreen> {
   Widget _allottedCard(Land land) {
     final gap = land.surveyed == null ? null : land.surveyed! - land.allotted!;
     return FactsCard(title: 'Allotted size', rows: [
-      ('Allotted', land.allottedUnit!.formatQuantity(land.allottedQuantity!)),
+      ('Allotted', land.allottedText),
       if (land.allottedUnit != AreaUnit.squareMetre) ('In square metres', '${formatNumber(land.allotted!, 1)} m²'),
       if (gap != null) ('Surveyed against allotted', '${gap >= 0 ? '+' : ''}${formatNumber(gap, 1)} m² (${gap >= 0 ? '+' : ''}${formatNumber(gap / land.allotted! * 100, 1)}%)'),
     ]);
