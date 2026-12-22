@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:land_admin/api/api_client.dart';
 import 'package:land_admin/api/models.dart';
 import 'package:land_admin/state/session.dart';
@@ -58,5 +61,14 @@ void main() {
     await client.members();
 
     expect(api.requests.last.headers[ApiClient.tenantHeader], 'greenfield-estate');
+  });
+
+  test('error messages keep symbols such as m² when the reply names no charset', () async {
+    final session = Session(MemorySessionStorage());
+    final api = FakeApi()
+      ..on('GET', '/api/tenants', (_) => http.Response.bytes(utf8.encode('{"title":"Conflict","detail":"Only 40 m² is left."}'), 409,
+          headers: {'content-type': 'application/problem+json'}));
+    await expectLater(ApiClient(session, httpClient: api.client).tenants(),
+        throwsA(isA<ApiException>().having((e) => e.message, 'message', 'Only 40 m² is left.')));
   });
 }

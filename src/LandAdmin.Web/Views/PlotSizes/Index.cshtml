@@ -1,0 +1,76 @@
+@model PlotSizesViewModel
+@{
+    ViewData["Title"] = "Plot sizes";
+    ViewData["Nav"] = "plot-sizes";
+}
+
+<div class="page-head">
+    <div>
+        <h1>Plot sizes</h1>
+        <p>The sizes @Model.Workspace.Tenant.Name allots. The mobile app offers this list, and counts land in plots of the standard size.</p>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <h2 class="card-title mb-1">Add a plot size</h2>
+        <p class="small muted mb-3">Give the width and depth in feet, or the area in square metres.</p>
+        <form asp-action="Add" method="post" class="row g-3 align-items-end">
+            <partial name="_Fields" model="null" />
+            <div class="col-md-2 d-grid"><button type="submit" class="btn btn-brand">Add size</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header"><h2 class="card-title">Sizes in use</h2></div>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead><tr><th>Name</th><th>Area</th><th class="d-none d-md-table-cell">Plots in an acre</th><th class="d-none d-md-table-cell">Plots in a hectare</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var s in Model.Sizes)
+            {
+                var edit = $"edit-{s.Id:N}";
+                <tr>
+                    <td>
+                        <span class="fw-semibold">@s.Name</span>
+                        @if (s.IsStandard)
+                        {
+                            <span class="badge-role ms-1"><i class="bi bi-check2"></i>Standard</span>
+                        }
+                        @if (s.WidthFeet is not null && !s.Name.Contains('×'))
+                        {
+                            <div class="small muted">@s.WidthFeet?.ToString("0.##") ft by @s.DepthFeet?.ToString("0.##") ft</div>
+                        }
+                    </td>
+                    <td>@s.SquareMetres.ToString("#,0.##") m²</td>
+                    <td class="d-none d-md-table-cell">@((4046.8564224 / s.SquareMetres).ToString("0.##"))</td>
+                    <td class="d-none d-md-table-cell">@((10000 / s.SquareMetres).ToString("0.##"))</td>
+                    <td>
+                        <div class="d-flex flex-wrap gap-2 justify-content-end">
+                            @if (!s.IsStandard)
+                            {
+                                <form asp-action="MakeStandard" asp-route-id="@s.Id" method="post" class="m-0"><button type="submit" class="btn btn-sm btn-outline-secondary">Make standard</button></form>
+                            }
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#@edit" aria-expanded="false" aria-controls="@edit" aria-label="Edit @s.Name">Edit</button>
+                            @if (!s.IsStandard)
+                            {
+                                <form asp-action="Remove" asp-route-id="@s.Id" method="post" class="m-0"><button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Remove @s.Name">Remove</button></form>
+                            }
+                        </div>
+                    </td>
+                </tr>
+                <tr class="collapse" id="@edit">
+                    <td colspan="5">
+                        <form asp-action="Update" asp-route-id="@s.Id" method="post" class="row g-3 align-items-end">
+                            <partial name="_Fields" model="s" />
+                            <div class="col-md-2 d-grid"><button type="submit" class="btn btn-brand">Save</button></div>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    <div class="card-body small muted">Changing or removing a size does not alter allotments already made.</div>
+</div>

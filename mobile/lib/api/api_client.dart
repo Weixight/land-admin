@@ -4,6 +4,9 @@ import 'package:http/http.dart' as http;
 
 import '../config.dart';
 import '../state/session.dart';
+import '../survey/area_units.dart';
+import '../survey/survey_draft.dart';
+import 'land_models.dart';
 import 'models.dart';
 
 /// An API call failed. [message] is written for the person using the app.
@@ -12,6 +15,9 @@ class ApiException implements Exception {
 
   final int status;
   final String message;
+
+  /// The request never reached the service, which is common out on the land.
+  bool get isOffline => status == 0;
   final Map<String, List<String>> errors;
 
   @override
@@ -83,6 +89,36 @@ class ApiClient {
   Future<void> revokeRole(String userId, String role) =>
       _send('DELETE', 'api/tenant/members/$userId/roles/${Uri.encodeComponent(role)}', tenant: _requireTenant());
 
+  // Land and surveys in the current workspace. The raw JSON is returned where the phone keeps a copy for offline use.
+  Future<List<dynamic>> landJson() async => await _send('GET', 'api/tenant/land', tenant: _requireTenant()) as List;
+
+  Future<Map<String, dynamic>> landDetailJson(String id) async =>
+      await _send('GET', 'api/tenant/land/$id', tenant: _requireTenant()) as Map<String, dynamic>;
+
+  Future<Land> addLand(String reference, String name) async => Land.fromJson(
+      await _send('POST', 'api/tenant/land', body: {'reference': reference, 'name': name}, tenant: _requireTenant()) as Map<String, dynamic>);
+
+  Future<Land> allot(String landId, String reference, String name, double quantity, AreaUnit unit, {String? plotSizeId}) async =>
+      Land.fromJson(await _send('POST', 'api/tenant/land/$landId/allotments',
+          body: {'reference': reference, 'name': name, 'size': {'quantity': quantity, 'unit': unit.apiName}, 'plotSizeId': plotSizeId}, tenant: _requireTenant()) as Map<String, dynamic>);
+
+  /// The sizes this ministry or estate allots, the standard one first. Its administrator sets them on the web.
+  Future<List<PlotSize>> plotSizes() async =>
+      [for (final p in await _send('GET', 'api/tenant/plot-sizes', tenant: _requireTenant()) as List) PlotSize.fromJson(p as Map<String, dynamic>)];
+
+  Future<Survey> submitSurvey(String landId, SurveyDraft draft) async =>
+      Survey.fromJson(await _send('POST', 'api/tenant/land/$landId/surveys', body: draft.toJson(), tenant: _requireTenant()) as Map<String, dynamic>);
+
+  Future<Survey> survey(String id) async =>
+      Survey.fromJson(await _send('GET', 'api/tenant/surveys/$id', tenant: _requireTenant()) as Map<String, dynamic>);
+
+  Future<Survey> signSurvey(String id, {required String surveyorName, required String licence, required bool beaconsConfirmed}) async =>
+      Survey.fromJson(await _send('POST', 'api/tenant/surveys/$id/sign',
+          body: {'surveyorName': surveyorName, 'licence': licence, 'beaconsConfirmed': beaconsConfirmed}, tenant: _requireTenant()) as Map<String, dynamic>);
+
+  Future<Survey> returnSurvey(String id, String remarks) async =>
+      Survey.fromJson(await _send('POST', 'api/tenant/surveys/$id/return', body: {'remarks': remarks}, tenant: _requireTenant()) as Map<String, dynamic>);
+
   String _requireTenant() => _session.workspace?.tenant.slug ?? (throw StateError('Choose a workspace first.'));
 
   Future<dynamic> _send(String method, String path,
@@ -108,8 +144,8 @@ class ApiClient {
       return _send(method, path, body: body, authenticated: authenticated, tenant: tenant, retried: true);
     }
     if (response.statusCode >= 400) throw _toException(response);
-    if (response.body.isEmpty) return null;
-    return jsonDecode(response.body);
+    if (response.bodyBytes.isEmpty) return null;
+    return _decode(response);
   }
 
   Future<bool> _tryRefresh() async {
@@ -121,13 +157,16 @@ class ApiClient {
       await _session.signOut();
       return false;
     }
-    await _session.signIn(AuthResponse.fromJson(jsonDecode(response.body) as Map<String, dynamic>));
+    await _session.signIn(AuthResponse.fromJson(_decode(response) as Map<String, dynamic>));
     return true;
   }
 
+  /// JSON is UTF-8. Error replies don't name a charset, and the http package would then guess Latin-1 and garble "m²".
+  static dynamic _decode(http.Response r) => jsonDecode(utf8.decode(r.bodyBytes));
+
   static ApiException _toException(http.Response r) {
     try {
-      final j = jsonDecode(r.body) as Map<String, dynamic>;
+      final j = _decode(r) as Map<String, dynamic>;
       final errors = <String, List<String>>{
         for (final e in ((j['errors'] as Map<String, dynamic>?) ?? {}).entries) e.key: (e.value as List).cast<String>(),
       };

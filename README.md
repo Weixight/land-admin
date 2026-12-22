@@ -78,6 +78,19 @@ cd mobile && flutter test
 - Roles are held per tenant (`TenantMembership`). Citizen, LandOwner, Surveyor and Lawyer are self-service; staff roles are granted by a tenant Administrator. Platform admins create tenants but have no access to tenant records unless given a role there.
 - Every change to tenants and roles is written to the append-only audit trail.
 
+## Land survey
+
+Staff measure an entire parcel, or an allotment inside it, from **Land and surveys** in the mobile app. Sizes show in plots, acres, hectares and square metres.
+
+- **Equipment.** Phone GPS gives an indicative size. An RTK receiver gives a title-grade one. Any receiver that sends NMEA (GGA and GST, with at least 6 decimals of a minute) works, over classic Bluetooth (Android only), Bluetooth Low Energy or Wi-Fi. The app fetches corrections over NTRIP and passes them to the receiver. Development builds also have a practice receiver.
+- **Who.** Survey officers, GIS officers, estate managers and administrators measure. Only a Survey officer signs. The self-service Surveyor role can do neither.
+- **Grading.** `TitleGradeRules` in the Domain project holds the limits. The server applies them and works out the area itself; the phone's figures are a preview. **The limits are working values. Have the Surveyor-General or a registered surveyor confirm them before live use.**
+- **Clashes.** A survey can't be signed if it overlaps a neighbouring signed boundary, or leaves its parent land, by a strip wider than 10 cm.
+- **Coordinates** are WGS 84 and UTM on WGS 84. They are not converted to the Minna datum, because the published conversion is only good to several metres.
+- **Plot sizes** belong to each ministry or estate. Its administrator manages the list, and picks the standard size, under **Plot sizes** in the web app; the mobile app reads it from the API. A new tenant starts with 60 ft by 120 ft (668.9 m²). An allotment keeps the size it was made with.
+
+The surveyor's licence number is recorded as typed; it is not checked against a register.
+
 ## Configuration
 
 | Setting | Notes |
@@ -96,7 +109,7 @@ SMS is logged rather than sent until an SMS provider (Termii or Africa's Talking
 2. Land records and maps (SQL Server geography parcels, flutter_map on mobile, Leaflet on the web)
 3. Estate allocation (layouts, plots, reservations, allocation with double-sale guard, letters with QR)
 4. Applications, configurable workflow and payments (C of O, Paystack, Remita, Flutterwave)
-5. GPS and RTK survey (phone GPS, Bluetooth GNSS receiver, NTRIP, surveyor sign-off)
+5. GPS and RTK survey (phone GPS, GNSS receiver, NTRIP, surveyor sign-off): built on mobile; the survey plan document is still to come
 6. KYC, digital signing, QR verification, pilot
 
 All tenant names in the seed data are demonstration data.

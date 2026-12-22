@@ -77,3 +77,19 @@ public sealed class DirectoryViewModel
     public required IReadOnlyList<TenantDto> Tenants { get; init; }
     public required IReadOnlyList<WorkspaceDto> Workspaces { get; init; }
 }
+
+public sealed class PlotSizesViewModel
+{
+    public required WorkspaceDto Workspace { get; init; }
+    public required IReadOnlyList<PlotSizeDto> Sizes { get; init; }
+}
+
+public sealed class PlotSizeForm
+{
+    public string? Name { get; set; }
+    public double? WidthFeet { get; set; }
+    public double? DepthFeet { get; set; }
+    public double? SquareMetres { get; set; }
+
+    public SavePlotSizeRequest ToRequest() => new(Name, WidthFeet, DepthFeet, SquareMetres);
+}

@@ -63,6 +63,22 @@ public sealed class LandAdminApiClient(HttpClient http, ApiSession session)
     public Task<List<AuditEntryDto>> RecentActivityAsync(int take = 50, CancellationToken ct = default) =>
         SendAsync<List<AuditEntryDto>>(HttpMethod.Get, $"api/tenant/audit?take={take}", tenantSlug: RequireTenant(), ct: ct);
 
+    // Plot sizes of the current workspace. Each change returns the new list.
+    public Task<List<PlotSizeDto>> PlotSizesAsync(CancellationToken ct = default) =>
+        SendAsync<List<PlotSizeDto>>(HttpMethod.Get, "api/tenant/plot-sizes", tenantSlug: RequireTenant(), ct: ct);
+
+    public Task<List<PlotSizeDto>> AddPlotSizeAsync(SavePlotSizeRequest size, CancellationToken ct = default) =>
+        SendAsync<List<PlotSizeDto>>(HttpMethod.Post, "api/tenant/plot-sizes", size, tenantSlug: RequireTenant(), ct: ct);
+
+    public Task<List<PlotSizeDto>> UpdatePlotSizeAsync(Guid id, SavePlotSizeRequest size, CancellationToken ct = default) =>
+        SendAsync<List<PlotSizeDto>>(HttpMethod.Put, $"api/tenant/plot-sizes/{id}", size, tenantSlug: RequireTenant(), ct: ct);
+
+    public Task<List<PlotSizeDto>> MakePlotSizeStandardAsync(Guid id, CancellationToken ct = default) =>
+        SendAsync<List<PlotSizeDto>>(HttpMethod.Post, $"api/tenant/plot-sizes/{id}/standard", tenantSlug: RequireTenant(), ct: ct);
+
+    public Task<List<PlotSizeDto>> RemovePlotSizeAsync(Guid id, CancellationToken ct = default) =>
+        SendAsync<List<PlotSizeDto>>(HttpMethod.Delete, $"api/tenant/plot-sizes/{id}", tenantSlug: RequireTenant(), ct: ct);
+
     private string RequireTenant() => session.TenantSlug ?? throw new InvalidOperationException("Choose a workspace first.");
 
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body = null, bool authenticated = true,

@@ -6,20 +6,26 @@ import 'package:provider/provider.dart';
 import 'api/api_client.dart';
 import 'router.dart';
 import 'state/session.dart';
+import 'survey/field_store.dart';
+import 'survey/phone_gps.dart';
+import 'survey/survey_equipment.dart';
 import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final session = Session(const SecureSessionStorage());
+  const storage = SecureSessionStorage();
+  final session = Session(storage);
   await session.restore();
-  runApp(LandAdminApp(session: session));
+  runApp(LandAdminApp(session: session, storage: storage));
 }
 
 class LandAdminApp extends StatefulWidget {
-  const LandAdminApp({super.key, required this.session, this.httpClient});
+  const LandAdminApp({super.key, required this.session, required this.storage, this.httpClient, this.phoneGps = const PhoneGps()});
 
   final Session session;
+  final SessionStorage storage;
   final http.Client? httpClient;
+  final PhoneGps phoneGps;
 
   @override
   State<LandAdminApp> createState() => _LandAdminAppState();
@@ -28,6 +34,14 @@ class LandAdminApp extends StatefulWidget {
 class _LandAdminAppState extends State<LandAdminApp> {
   late final ApiClient _api = ApiClient(widget.session, httpClient: widget.httpClient);
   late final GoRouter _router = buildRouter(widget.session);
+  late final SurveyEquipment _equipment = SurveyEquipment(widget.storage)..restore();
+  late final FieldStore _field = FieldStore(widget.storage, widget.session);
+
+  @override
+  void dispose() {
+    _equipment.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +49,9 @@ class _LandAdminAppState extends State<LandAdminApp> {
       providers: [
         ChangeNotifierProvider.value(value: widget.session),
         Provider.value(value: _api),
+        ChangeNotifierProvider.value(value: _equipment),
+        Provider.value(value: _field),
+        Provider.value(value: widget.phoneGps),
       ],
       child: Consumer<Session>(
         builder: (context, session, _) => MaterialApp.router(

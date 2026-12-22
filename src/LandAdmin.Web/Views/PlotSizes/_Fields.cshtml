@@ -1,0 +1,23 @@
+@model PlotSizeDto?
+@{
+    var key = Model?.Id.ToString("N") ?? "new";
+    string Number(double? v) => v?.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+    // A size given in feet works out its own area.
+    var area = Model?.WidthFeet is null ? Number(Model?.SquareMetres) : "";
+}
+<div class="col-md-3">
+    <label class="form-label" for="name-@key">Name (optional)</label>
+    <input id="name-@key" name="Name" value="@Model?.Name" maxlength="60" class="form-control" placeholder="Corner piece" />
+</div>
+<div class="col-6 col-md-2">
+    <label class="form-label" for="width-@key">Width (ft)</label>
+    <input id="width-@key" name="WidthFeet" value="@Number(Model?.WidthFeet)" type="number" min="0" step="any" class="form-control" placeholder="60" />
+</div>
+<div class="col-6 col-md-2">
+    <label class="form-label" for="depth-@key">Depth (ft)</label>
+    <input id="depth-@key" name="DepthFeet" value="@Number(Model?.DepthFeet)" type="number" min="0" step="any" class="form-control" placeholder="120" />
+</div>
+<div class="col-md-3">
+    <label class="form-label" for="area-@key">Or area (m²)</label>
+    <input id="area-@key" name="SquareMetres" value="@area" type="number" min="0" step="any" class="form-control" placeholder="500" />
+</div>
