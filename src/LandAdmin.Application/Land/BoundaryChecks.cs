@@ -6,7 +6,7 @@ using NetTopologySuite.Geometries;
 namespace LandAdmin.Application.Land;
 
 /// <summary>Compares a boundary with the signed boundaries around it, so the same ground is not given out twice.</summary>
-public sealed class BoundaryChecks(IApplicationDbContext db)
+public sealed class BoundaryChecks(IApplicationDbContext db, Boundaries boundaries)
 {
     /// <summary>
     /// Neighbours share beacons, and two measurements of one beacon differ by a few centimetres. Only a clash
@@ -17,14 +17,14 @@ public sealed class BoundaryChecks(IApplicationDbContext db)
     /// <summary>The same for a boundary read from paper, which is less exact.</summary>
     public const double PlanToleranceMetres = 0.50;
 
-    private static readonly GeometryFactory Geometry = new();
+    private const int MostConflicts = 5;
 
     /// <summary>Whether the corners, in this order, make a boundary that does not cross itself.</summary>
     public static bool IsSimple(IReadOnlyList<GeoPoint> corners) =>
         ToPolygon(new LocalPlane(corners), corners).IsValid;
 
     /// <inheritdoc cref="IsSimple(IReadOnlyList{GeoPoint})"/>
-    public static bool IsSimple(IReadOnlyList<PlanePoint> corners) => ToPolygon(corners).IsValid;
+    public static bool IsSimple(IReadOnlyList<PlanePoint> corners) => Boundaries.ToPolygon(corners).IsValid;
 
     public async Task<IReadOnlyList<string>> ConflictsAsync(BoundarySurvey survey, LandUnit land, CancellationToken ct)
     {
@@ -83,51 +83,30 @@ public sealed class BoundaryChecks(IApplicationDbContext db)
     /// </summary>
     public async Task<IReadOnlyList<string>> ConflictsAsync(PaperPlan plan, LandUnit land, CancellationToken ct)
     {
-        if (plan.Grid is not { } grid || grid == PlanGrid.Local) return [];
-        var subject = ToPolygon(plan.Corners.OrderBy(c => c.Sequence).Select(c => c.Position).ToList());
+        if (plan.Grid is not { } grid) return [];
+        var subject = Boundaries.ToPolygon(plan.Corners.OrderBy(c => c.Sequence).Select(c => c.Position).ToList());
         var conflicts = new List<string>();
 
-        foreach (var (reference, other) in await OnGridAsync(db.LandUnits.Where(l => l.Id != land.Id && l.ParentId == land.ParentId), grid, ct))
+        // Two plans' Local grids are unrelated, so only the pieces laid out on this one can be checked.
+        if (grid != PlanGrid.Local)
         {
-            var overlap = subject.Intersection(other);
-            if (IsWide(overlap, PlanToleranceMetres)) conflicts.Add($"Overlaps {reference} by {overlap.Area:#,0.0} m².");
+            foreach (var other in await boundaries.OnGridAsync(db.LandUnits.Where(l => l.Id != land.Id && l.ParentId == land.ParentId), grid, false, false, ct))
+            {
+                var overlap = subject.Intersection(Boundaries.ToPolygon(other.Corners));
+                if (IsWide(overlap, PlanToleranceMetres)) conflicts.Add($"Overlaps {other.Land.Reference} by {overlap.Area:#,0.0} m².");
+            }
+            foreach (var parent in await boundaries.OnGridAsync(db.LandUnits.Where(l => l.Id == land.ParentId), grid, false, false, ct))
+            {
+                var outside = subject.Difference(Boundaries.ToPolygon(parent.Corners));
+                if (IsWide(outside, PlanToleranceMetres)) conflicts.Add($"Goes outside {parent.Land.Reference} by {outside.Area:#,0.0} m².");
+            }
         }
-        foreach (var (reference, parent) in await OnGridAsync(db.LandUnits.Where(l => l.Id == land.ParentId), grid, ct))
+        foreach (var piece in await boundaries.OnGridAsync(db.LandUnits.Where(l => l.ParentId == land.Id), grid, true, false, ct))
         {
-            var outside = subject.Difference(parent);
-            if (IsWide(outside, PlanToleranceMetres)) conflicts.Add($"Goes outside {reference} by {outside.Area:#,0.0} m².");
+            var outside = Boundaries.ToPolygon(piece.Corners).Difference(subject);
+            if (IsWide(outside, PlanToleranceMetres)) conflicts.Add($"Leaves {outside.Area:#,0.0} m² of allotment {piece.Land.Reference} outside.");
         }
-        foreach (var (reference, allotment) in await OnGridAsync(db.LandUnits.Where(l => l.ParentId == land.Id), grid, ct))
-        {
-            var outside = allotment.Difference(subject);
-            if (IsWide(outside, PlanToleranceMetres)) conflicts.Add($"Leaves {outside.Area:#,0.0} m² of allotment {reference} outside.");
-        }
-        return conflicts;
-    }
-
-    /// <summary>The boundaries of these lands that can be drawn on the grid. A signed survey counts before a paper plan.</summary>
-    private async Task<List<(string Reference, Polygon Boundary)>> OnGridAsync(IQueryable<LandUnit> lands, PlanGrid grid, CancellationToken ct)
-    {
-        var found = new List<(string, Polygon)>();
-        var plans = await (
-            from l in lands.AsNoTracking()
-            join p in db.PaperPlans.AsNoTracking() on l.AdoptedPlanId equals p.Id
-            where p.Grid == grid && l.SignedSurveyId == null
-            orderby l.Reference
-            select new { l.Reference, Plan = p }).ToListAsync(ct);
-        found.AddRange(plans.Select(x => (x.Reference, ToPolygon(x.Plan.Corners.OrderBy(c => c.Sequence).Select(c => c.Position).ToList()))));
-
-        if (grid.Wgs84Zone() is { } zone)
-        {
-            var surveys = await (
-                from l in lands.AsNoTracking()
-                join s in db.BoundarySurveys.AsNoTracking() on l.SignedSurveyId equals s.Id
-                orderby l.Reference
-                select new { l.Reference, Survey = s }).ToListAsync(ct);
-            found.AddRange(surveys.Select(x => (x.Reference, ToPolygon(x.Survey.Points.OrderBy(p => p.Sequence)
-                .Select(p => Utm.Project(p.Position, zone)).Select(u => new PlanePoint(u.Easting, u.Northing)).ToList()))));
-        }
-        return found;
+        return conflicts.Count <= MostConflicts ? conflicts : [.. conflicts.Take(MostConflicts), $"And {conflicts.Count - MostConflicts:#,0} more like this."];
     }
 
     /// <summary>Shrinking a strip by half the tolerance on each side makes it vanish if it is narrower than the tolerance.</summary>
@@ -137,12 +116,5 @@ public sealed class BoundaryChecks(IApplicationDbContext db)
         ToPolygon(plane, s.Points.OrderBy(p => p.Sequence).Select(p => p.Position).ToList());
 
     private static Polygon ToPolygon(LocalPlane plane, IReadOnlyList<GeoPoint> corners) =>
-        ToPolygon(corners.Select(plane.Project).ToList());
-
-    private static Polygon ToPolygon(IReadOnlyList<PlanePoint> corners)
-    {
-        var ring = corners.Select(p => new Coordinate(p.East, p.North)).ToList();
-        ring.Add(ring[0].Copy());
-        return Geometry.CreatePolygon(ring.ToArray());
-    }
+        Boundaries.ToPolygon(corners.Select(plane.Project).ToList());
 }

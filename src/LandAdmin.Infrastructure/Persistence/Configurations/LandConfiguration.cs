@@ -1,9 +1,11 @@
+using System.Globalization;
 using LandAdmin.Domain.Files;
 using LandAdmin.Domain.Land;
 using LandAdmin.Domain.Sales;
 using LandAdmin.Domain.Tenancy;
 using LandAdmin.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace LandAdmin.Infrastructure.Persistence.Configurations;
@@ -17,6 +19,11 @@ internal sealed class LandUnitConfiguration : IEntityTypeConfiguration<LandUnit>
         b.Property(l => l.Kind).HasConversion<string>().HasMaxLength(20);
         b.Property(l => l.Basis).HasConversion<string>().HasMaxLength(20);
         b.Property(l => l.Use).HasConversion<string>().HasMaxLength(20);
+        b.Property(l => l.OutlineGrid).HasConversion<string>().HasMaxLength(20);
+        b.Property(l => l.Outline).HasConversion(
+            v => WriteOutline(v!),
+            v => ReadOutline(v),
+            new ValueComparer<IReadOnlyList<PlanePoint>>((a, c) => a == c || (a != null && c != null && a.SequenceEqual(c)), v => v.Count, v => v.ToList()));
         b.Property(l => l.Block).HasMaxLength(20);
         b.Property(l => l.Reference).HasMaxLength(60).IsRequired();
         b.Property(l => l.Name).HasMaxLength(200).IsRequired();
@@ -28,6 +35,17 @@ internal sealed class LandUnitConfiguration : IEntityTypeConfiguration<LandUnit>
         b.HasOne<BoundarySurvey>().WithMany().HasForeignKey(l => l.SignedSurveyId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<PaperPlan>().WithMany().HasForeignKey(l => l.AdoptedPlanId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Allocation>().WithMany().HasForeignKey(l => l.AllocationId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static string WriteOutline(IReadOnlyList<PlanePoint> corners) =>
+        string.Join(';', corners.Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.East:0.####} {p.North:0.####}")));
+
+    private static IReadOnlyList<PlanePoint> ReadOutline(string text) => text.Split(';').Select(ParsePoint).ToList();
+
+    private static PlanePoint ParsePoint(string text)
+    {
+        var space = text.IndexOf(' ');
+        return new PlanePoint(double.Parse(text.AsSpan(0, space), CultureInfo.InvariantCulture), double.Parse(text.AsSpan(space + 1), CultureInfo.InvariantCulture));
     }
 }
 

@@ -20,7 +20,9 @@ public sealed class Subscribers(IApplicationDbContext db, ITenantContext tenant,
         {
             search = search.Trim();
             var phone = PhoneNumbers.Normalize(search) ?? search;
-            found = found.Where(s => s.Name.Contains(search) || s.Phone.Contains(phone) || s.FileNumber == search || s.Email == search);
+            var land = LandSearch.Matching(db, search);
+            found = found.Where(s => s.Name.Contains(search) || s.Phone.Contains(phone) || s.FileNumber == search || s.Email == search
+                || db.Allocations.Any(a => a.SubscriberId == s.Id && land.Any(l => l.AllocationId == a.Id)));
         }
         return await ToDtosAsync(found.OrderBy(s => s.Name).ThenBy(s => s.Id).Page(skip, take), ct);
     }

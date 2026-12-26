@@ -35,6 +35,8 @@ public sealed class LandAdminDbContext(DbContextOptions<LandAdminDbContext> opti
 
     public IQueryable<TenantMembership> MembershipsInAllTenants => TenantMemberships.IgnoreQueryFilters([TenantFilter]);
 
+    public IQueryable<Subscriber> SubscribersInAllTenants => Subscribers.IgnoreQueryFilters([TenantFilter]);
+
     Task<int> IApplicationDbContext.SaveChangesAsync(CancellationToken ct) => SaveChangesAsync(ct);
 
     /// <summary>

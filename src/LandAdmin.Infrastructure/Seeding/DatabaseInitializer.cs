@@ -14,6 +14,9 @@ public sealed class DatabaseOptions
 {
     public bool MigrateOnStartup { get; set; }
     public bool SeedDemoTenants { get; set; }
+
+    /// <summary>Also fills the demo estate with made-up land, subscribers and payments. For development only.</summary>
+    public bool SeedDemoLand { get; set; }
     public string? PlatformAdminEmail { get; set; }
     public string? PlatformAdminPassword { get; set; }
 }
@@ -63,6 +66,8 @@ public static class DatabaseInitializer
 
             if (options.SeedDemoTenants)
                 await MakeAdminOfDemoTenantsAsync(services, options.PlatformAdminEmail, ct);
+            if (options.SeedDemoTenants && options.SeedDemoLand)
+                await DemoLand.AddAsync(services, options.PlatformAdminEmail, ct);
         }
     }
 

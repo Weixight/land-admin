@@ -15,14 +15,25 @@ public sealed class Payments(
     IApplicationDbContext db, ITenantContext tenant, ICurrentUser current, IIdentityService identity,
     Allocations allocations, FileStore files, AuditLog audit, TimeProvider clock)
 {
-    /// <param name="search">Part of a payment reference or of the payer's name.</param>
-    public Task<IReadOnlyList<PaymentDto>> ListAsync(string? search, DateOnly? from, DateOnly? to, int? skip, int? take, CancellationToken ct)
+    /// <param name="search">Part of a payment reference, a payer's or subscriber's name, or the land.</param>
+    public async Task<Result<IReadOnlyList<PaymentDto>>> ListAsync(string? search, string? method, DateOnly? from, DateOnly? to, int? skip, int? take, CancellationToken ct)
     {
         IQueryable<Payment> found = db.Payments;
-        if (search.Clean() is { } text) found = found.Where(p => p.Reference!.Contains(text) || p.Payer.Name.Contains(text));
+        if (search.Clean() is { } text)
+        {
+            var land = LandSearch.Matching(db, text).Select(l => l.Id);
+            found = found.Where(p => p.Reference!.Contains(text) || p.Payer.Name.Contains(text) || db.Allocations.Any(a => a.Id == p.AllocationId
+                && (db.Subscribers.Any(s => s.Id == a.SubscriberId && s.Name.Contains(text)) || a.Parcels.Any(x => land.Contains(x.LandUnitId)))));
+        }
+        if (method.Clean() is { } named)
+        {
+            if (!Enum.TryParse<PaymentMethod>(named, ignoreCase: true, out var wanted) || !Enum.IsDefined(wanted)) return Error.Validation("method", "Unknown payment method.");
+            found = found.Where(p => p.Method == wanted);
+        }
         if (from is not null) found = found.Where(p => p.PaidOn >= from);
         if (to is not null) found = found.Where(p => p.PaidOn <= to);
-        return ToDtosAsync(found.OrderByDescending(p => p.PaidOn).ThenByDescending(p => p.CreatedAt).ThenBy(p => p.Id).Page(skip, take), ct);
+        return new Result<IReadOnlyList<PaymentDto>>(
+            await ToDtosAsync(found.OrderByDescending(p => p.PaidOn).ThenByDescending(p => p.CreatedAt).ThenBy(p => p.Id).Page(skip, take), ct), null);
     }
 
     public async Task<Result<AllocationDetailDto>> OfAllocationAsync(Guid allocationId, CancellationToken ct)
@@ -32,6 +43,9 @@ public sealed class Payments(
         return new AllocationDetailDto(allocation.Value!, await ToDtosAsync(
             db.Payments.Where(p => p.AllocationId == allocationId).OrderBy(p => p.PaidOn).ThenBy(p => p.CreatedAt), ct));
     }
+
+    public async Task<Result<PaymentDto>> GetAsync(Guid id, CancellationToken ct) =>
+        await db.Payments.AnyAsync(p => p.Id == id, ct) ? await OneAsync(id, ct) : NoPayment();
 
     public async Task<Result<PaymentDto>> RecordAsync(Guid allocationId, RecordPaymentRequest req, CancellationToken ct)
     {

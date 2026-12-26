@@ -63,6 +63,17 @@ public sealed class PaperPlans(
         return await SaveAsync(plan, land, ct);
     }
 
+    /// <summary>Works out the boundary without keeping it, so that corners can be moved and checked as they are entered.</summary>
+    public async Task<Result<PlanDto>> PreviewAsync(Guid id, DigitizePlanRequest req, CancellationToken ct)
+    {
+        var plan = await db.PaperPlans.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (plan is null) return NoPlan();
+        if (plan.IsAdopted) return MustReopen();
+        if (PlanDigitizer.Read(req) is var read && read.Error is { } wrong) return wrong;
+        plan.Digitize(read.Value!, JsonSerializer.Serialize(req, Json));
+        return await ToDtoAsync(plan, await db.LandUnits.AsNoTracking().SingleAsync(l => l.Id == plan.LandUnitId, ct), ct);
+    }
+
     /// <summary>Makes the digitized plan the land's boundary, in place of any plan adopted before. A signed survey still counts first.</summary>
     public async Task<Result<PlanDto>> AdoptAsync(Guid id, CancellationToken ct)
     {

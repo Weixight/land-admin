@@ -19,7 +19,10 @@ public sealed record ParcelPriceDto(Guid LandId, decimal Price);
 
 /// <summary>Reserves one or more pieces of land for a subscriber. Prices are in naira.</summary>
 /// <param name="AgreedOn">Today if left out.</param>
-public sealed record CreateAllocationRequest(Guid SubscriberId, IReadOnlyList<ParcelPriceDto> Parcels, DateOnly? AgreedOn = null, string? FileNumber = null);
+/// <param name="Months">How many monthly payments follow the first one. With none, the whole price is due on the agreed day.</param>
+/// <param name="FirstPayment">Due on the agreed day, when the rest is paid monthly.</param>
+public sealed record CreateAllocationRequest(
+    Guid SubscriberId, IReadOnlyList<ParcelPriceDto> Parcels, DateOnly? AgreedOn = null, string? FileNumber = null, int Months = 0, decimal? FirstPayment = null);
 
 /// <param name="DespiteBalance">Allot the land although it is not fully paid for.</param>
 public sealed record ConfirmAllocationRequest(bool DespiteBalance = false, string? Remarks = null);
@@ -33,10 +36,13 @@ public sealed record AllocatedParcelDto(
 
 /// <param name="Status">Reserved, Allotted or Cancelled.</param>
 /// <param name="Balance">What is still owed. Below zero when more was paid than the price.</param>
+/// <param name="Standing">Paying, Overdue or Paid.</param>
+/// <param name="Overdue">What should have been paid before today but wasn't.</param>
 public sealed record AllocationDto(
     Guid Id, string? FileNumber, string Status, Guid SubscriberId, string SubscriberName, string SubscriberPhone,
     IReadOnlyList<AllocatedParcelDto> Parcels, decimal Price, decimal Paid, decimal Balance,
-    DateOnly AgreedOn, DateTimeOffset? AllottedAt, DateTimeOffset? CancelledAt, string? Remarks);
+    DateOnly AgreedOn, DateTimeOffset? AllottedAt, DateTimeOffset? CancelledAt, string? Remarks,
+    decimal FirstPayment, int Months, decimal MonthlyPayment, string Standing, decimal Overdue, DateOnly? NextDueOn, decimal? NextDueAmount);
 
 public sealed record AllocationDetailDto(AllocationDto Allocation, IReadOnlyList<PaymentDto> Payments);
 
@@ -66,6 +72,12 @@ public sealed record PaymentDto(
     DateTimeOffset? VoidedAt, string? VoidedByName, string? VoidReason);
 
 /// <summary>Where the estate's sales stand. Money covers reserved and allotted land, in naira.</summary>
+/// <param name="MostOverdue">The allocations that owe the most late money.</param>
 public sealed record SalesSummaryDto(
     int Subscribers, int AvailableParcels, int ReservedParcels, int AllottedParcels, int KeptParcels,
-    double AvailableSquareMetres, decimal Price, decimal Paid, decimal Balance);
+    double AvailableSquareMetres, decimal Price, decimal Paid, decimal Balance, decimal Overdue, IReadOnlyList<AllocationDto> MostOverdue);
+
+/// <summary>What a subscriber sees of their own land in one estate.</summary>
+public sealed record MyLandDto(string SubscriberName, IReadOnlyList<MyAllocationDto> Allocations);
+public sealed record MyAllocationDto(AllocationDto Allocation, IReadOnlyList<MyPaymentDto> Payments, EstateMapDto Map);
+public sealed record MyPaymentDto(DateOnly PaidOn, decimal Amount, string Method, string? Reference);

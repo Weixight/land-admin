@@ -42,6 +42,9 @@ public sealed class Allocations(
         if (!req.Parcels.All(p => Money.IsValid(p.Price))) return Error.Validation("parcels", "Give each price in naira, zero or more, with up to two decimals.");
         if (req.Parcels.Sum(p => p.Price) > Money.Max) return Error.Validation("parcels", "The total price is too large.");
         if (req.AgreedOn > clock.Today()) return Error.Validation("agreedOn", "The date can't be in the future.");
+        if (req.Months is < 0 or > PaymentSchedule.MaxMonths) return Error.Validation("months", $"Choose 0 to {PaymentSchedule.MaxMonths} monthly payments.");
+        if (req.Months > 0 && (req.FirstPayment is not { } first || !Money.IsValid(first) || first >= req.Parcels.Sum(p => p.Price)))
+            return Error.Validation("firstPayment", "Give a first payment that is less than the total price.");
         var file = req.FileNumber.Clean();
         if (file?.Length > 60) return Error.Validation("fileNumber", "The file number can be up to 60 characters.");
         if (file is not null && await db.Allocations.AnyAsync(a => a.FileNumber == file, ct)) return Error.Conflict($"File number {file} is already on another allocation.");
@@ -53,7 +56,8 @@ public sealed class Allocations(
         Allocation allocation;
         try
         {
-            allocation = new Allocation(tenantId, subscriber.Id, file, req.AgreedOn ?? clock.Today(), req.Parcels.Select(p => (lands[p.LandId], p.Price)));
+            allocation = new Allocation(tenantId, subscriber.Id, file, req.AgreedOn ?? clock.Today(), req.Parcels.Select(p => (lands[p.LandId], p.Price)),
+                req.FirstPayment, req.Months);
         }
         catch (InvalidOperationException e)
         {
@@ -94,11 +98,12 @@ public sealed class Allocations(
         return await SaveAsync(id, ct);
     }
 
-    public async Task<SalesSummaryDto> SummaryAsync(CancellationToken ct)
+    /// <param name="landId">One whole land, or empty for all of them.</param>
+    public async Task<SalesSummaryDto> SummaryAsync(Guid? landId, CancellationToken ct)
     {
         var parcels = await (
             from l in db.LandUnits
-            where l.Kind == LandKind.Allotment
+            where l.Kind == LandKind.Allotment && (landId == null || l.ParentId == landId)
             select new
             {
                 Kept = l.Use == LandUse.Reserved,
@@ -109,12 +114,22 @@ public sealed class Allocations(
             }).ToListAsync(ct);
         var free = parcels.Where(p => p.Status is null && !p.Kept).ToList();
 
-        var held = db.Allocations.Where(a => a.Status != AllocationStatus.Cancelled);
+        var held = db.Allocations.Where(a => a.Status != AllocationStatus.Cancelled
+            && (landId == null || db.LandUnits.Any(l => l.AllocationId == a.Id && l.ParentId == landId)));
         var price = await held.SumAsync(a => a.Price, ct);
         var paid = await db.Payments.Where(p => p.VoidedAt == null && held.Any(a => a.Id == p.AllocationId)).SumAsync(p => p.Amount, ct);
-        return new SalesSummaryDto(await db.Subscribers.CountAsync(ct), free.Count,
+        var today = clock.Today();
+        var late = (await held.Where(a => a.AgreedOn < today)
+                .Select(a => new { a.Id, a.Price, a.FirstPayment, a.Months, a.AgreedOn, Paid = db.Payments.Where(p => p.AllocationId == a.Id && p.VoidedAt == null).Sum(p => p.Amount) })
+                .ToListAsync(ct))
+            .Select(a => (a.Id, Overdue: new PaymentSchedule(a.Price, a.FirstPayment, a.Months, a.AgreedOn).Overdue(a.Paid, today)))
+            .Where(a => a.Overdue > 0).OrderByDescending(a => a.Overdue).ToList();
+        var worst = late.Take(5).Select(a => a.Id).ToList();
+        var subscribers = landId is null ? await db.Subscribers.CountAsync(ct) : await held.Select(a => a.SubscriberId).Distinct().CountAsync(ct);
+        return new SalesSummaryDto(subscribers, free.Count,
             parcels.Count(p => p.Status == AllocationStatus.Reserved), parcels.Count(p => p.Status == AllocationStatus.Allotted),
-            parcels.Count(p => p.Kept), free.Sum(p => p.Size), price, paid, price - paid);
+            parcels.Count(p => p.Kept), free.Sum(p => p.Size), price, paid, price - paid,
+            late.Sum(a => a.Overdue), (await ToDtosAsync(db.Allocations.Where(a => worst.Contains(a.Id)), ct)).OrderByDescending(a => a.Overdue).ToList());
     }
 
     internal static Error NoAllocation() => Error.NotFound("No such allocation here.");
@@ -162,14 +177,19 @@ public sealed class Allocations(
         var estateIds = lands.Values.Select(l => l.ParentId).Distinct().ToList();
         var estates = await db.LandUnits.Where(l => estateIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.Reference, ct);
 
+        var today = clock.Today();
         return rows.Select(r =>
         {
             var a = r.Allocation;
+            var cancelled = a.Status == AllocationStatus.Cancelled;
+            var next = cancelled ? null : a.Schedule.Next(r.Paid);
             return new AllocationDto(a.Id, a.FileNumber, a.Status.ToString(), a.SubscriberId, r.Subscriber.Name, r.Subscriber.Phone,
                 a.Parcels.Select(p => (Parcel: p, Land: lands[p.LandUnitId])).OrderBy(x => x.Land.Reference).Select(x => new AllocatedParcelDto(
                     x.Land.Id, x.Land.Reference, x.Land.Name, x.Land.Block, x.Land.Use, estates[x.Land.ParentId!.Value],
                     x.Land.AllottedSize, LandRegister.SizeOf(x.Land), x.Parcel.Price)).ToList(),
-                a.Price, r.Paid, a.Price - r.Paid, a.AgreedOn, a.AllottedAt, a.CancelledAt, a.Remarks);
+                a.Price, r.Paid, a.Price - r.Paid, a.AgreedOn, a.AllottedAt, a.CancelledAt, a.Remarks,
+                a.FirstPayment, a.Months, a.Schedule.MonthlyPayment, a.Schedule.Standing(r.Paid, today).ToString(),
+                cancelled ? 0 : a.Schedule.Overdue(r.Paid, today), next?.DueOn, next?.Amount);
         }).ToList();
     }
 }

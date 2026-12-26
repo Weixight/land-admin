@@ -27,11 +27,12 @@ public sealed record SetOutLayoutRequest(string Block, int FirstNumber, int Coun
 /// <param name="PlanSquareMetres">The size from its adopted paper plan.</param>
 /// <param name="Availability">Available, Reserved, Allotted or Kept (by the estate). Empty for a whole land.</param>
 /// <param name="SubscriberName">Who the land is reserved for or allotted to.</param>
+/// <param name="Standing">Paying, Overdue or Paid. Only filled for people who may see payments.</param>
 public sealed record LandDto(
     Guid Id, Guid? ParentId, string Kind, string Reference, string Name, string PlotSizeName, double PlotSquareMetres,
     LandSizeDto? AllottedSize, double? AllottedSquareMetres, double? SurveyedSquareMetres, Guid? SignedSurveyId, int AllotmentCount,
     string? Use, string? Block, double? StatedSquareMetres, double? PlanSquareMetres, Guid? AdoptedPlanId,
-    string? Availability, Guid? AllocationId, string? SubscriberName);
+    string? Availability, Guid? AllocationId, string? SubscriberName, string? Standing);
 
 /// <summary>A land with its allotments, surveys and paper plans. The totals are for a whole land.</summary>
 public sealed record LandDetailDto(
