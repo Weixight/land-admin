@@ -4,7 +4,7 @@ import '../state/session.dart';
 import 'survey_draft.dart';
 
 /// Keeps unsent surveys, and the last land records seen, on the phone, because land often has no network.
-/// Everything is held per person and per ministry or estate.
+/// Everything is held per person and per estate.
 class FieldStore {
   FieldStore(this._storage, this._session);
 

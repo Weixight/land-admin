@@ -28,6 +28,10 @@
 	<string>Connects to your survey receiver to measure land.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Connects to a survey receiver on the same Wi-Fi.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Photographs paper survey plans and payment slips.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Lets you choose photos of paper survey plans and payment slips.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Measures the corners of the land you are standing on.</string>
 	<key>LSRequiresIPhoneOS</key>

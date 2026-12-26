@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../state/session.dart';
+import '../theme.dart';
+import '../widgets/ui.dart';
 
-/// For a tenant administrator: staff and the roles they hold in this ministry or estate.
+/// For a tenant administrator: staff and the roles they hold in this estate.
 class TeamScreen extends StatefulWidget {
   const TeamScreen({super.key});
 
@@ -31,7 +33,9 @@ class _TeamScreenState extends State<TeamScreen> {
     super.dispose();
   }
 
-  void _say(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  void _say(String message) {
+    if (mounted) say(context, message);
+  }
 
   Future<void> _load() async {
     try {
@@ -73,59 +77,30 @@ class _TeamScreenState extends State<TeamScreen> {
   @override
   Widget build(BuildContext context) {
     final tenant = context.watch<Session>().workspace?.tenant;
-    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Team and roles')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              Text('Staff of ${tenant?.name ?? ''} and the roles they hold here. Every change is written to the audit trail.'),
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text('Give someone a role', style: theme.textTheme.titleMedium),
-                      const SizedBox(height: 12),
-                      TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Their account email')),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        initialValue: _role,
-                        decoration: const InputDecoration(labelText: 'Role'),
-                        items: [for (final r in Roles.staff) DropdownMenuItem(value: r, child: Text(Roles.label(r)))],
-                        onChanged: (r) => setState(() => _role = r ?? _role),
-                      ),
-                      const SizedBox(height: 12),
-                      FilledButton(onPressed: _busy ? null : _grant, child: const Text('Grant role')),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              if (_members == null) const LinearProgressIndicator(),
-              for (final m in _members ?? const <Member>[])
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Card(
-                    child: ListTile(
-                      title: Text(m.fullName),
-                      subtitle: Text(m.email),
-                      trailing: Wrap(
-                        spacing: 6,
-                        children: [for (final r in m.roles) InputChip(label: Text(Roles.label(r)), onDeleted: () => _revoke(m, r))],
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+      body: PageBody(back: 'Back', onRefresh: _load, children: [
+        const Text('Team and roles', style: Type.h1),
+        Text('The people who work for ${tenant?.name ?? 'this estate'}. Every change is kept in the activity log.'),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: Palette.panel, borderRadius: BorderRadius.circular(8)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
+            const Text('Give someone a role', style: Type.h3),
+            const Text('They need an account first.'),
+            Field('Their account email', _email, keyboard: TextInputType.emailAddress),
+            Pick('Role', value: _role, options: {for (final r in Roles.staff) r: Roles.label(r)}, onChanged: (r) => setState(() => _role = r ?? _role)),
+            FilledButton(onPressed: _busy ? null : _grant, child: const Text('Give role')),
+          ]),
         ),
-      ),
+        if (_members == null) const LinearProgressIndicator(),
+        for (final m in _members ?? const <Member>[])
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(m.fullName, style: Type.bold),
+            Text(m.email, style: Type.mute),
+            for (final r in m.roles) Row(children: [Expanded(child: Text(Roles.label(r))), TextButton(onPressed: () => _revoke(m, r), child: const Text('Remove'))]),
+            const Divider(color: Palette.line),
+          ]),
+      ]),
     );
   }
 }

@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:land_admin/api/land_models.dart';
 import 'package:land_admin/api/models.dart';
+import 'package:land_admin/api/plot_state.dart';
+import 'package:land_admin/format.dart';
 
 import 'fakes.dart';
 
@@ -12,15 +15,27 @@ void main() {
     expect(again.refreshToken, 'refresh-1');
   });
 
-  test('an estate tenant knows it is an estate and names its state', () {
-    final t = Tenant.fromJson(greenfield);
-    expect(t.isEstate, isTrue);
-    expect(t.kindLabel, 'Private estate');
-    expect(t.parentStateSlug, 'oyo');
+  test('only an estate\'s own staff work in its workspace', () {
+    Workspace of(String kind, List<String> roles) => Workspace.fromJson({'tenant': {...greenfield, 'kind': kind}, 'roles': roles});
+    expect(of('PrivateEstate', [Roles.estateManager]).isEstateStaff, isTrue);
+    expect(of('PrivateEstate', ['Citizen']).isEstateStaff, isFalse);
+    expect(of('StateMinistry', [Roles.administrator]).isEstateStaff, isFalse);
   });
 
   test('role labels read as plain words', () {
-    expect(Roles.label(Roles.surveyOfficer), 'Survey officer');
-    expect(Roles.label(Roles.approver), 'Approver');
+    expect(Roles.label(Roles.surveyOfficer), 'Surveyor');
+    expect(Roles.label(Roles.approver), 'Owner or director');
+  });
+
+  test('a plot shows no payment standing to people who may not see it', () {
+    expect(Land.fromJson(sold).state, PlotState.paying);
+    expect(Land.fromJson({...sold, 'standing': null}).state, PlotState.held);
+    expect(Land.fromJson(free).state, PlotState.available);
+  });
+
+  test('money is read the way people type it', () {
+    expect(readMoney('₦1,250,000'), 1250000);
+    expect(readMoney('abc'), isNull);
+    expect(naira(1250000), '₦1,250,000');
   });
 }

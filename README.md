@@ -82,14 +82,14 @@ cd mobile && flutter test
 
 ## Land survey
 
-Staff measure an entire parcel, or an allotment inside it, from **Land and surveys** in the mobile app. Sizes show in plots, acres, hectares and square metres.
+Staff measure a whole estate, or one plot in it, from the map or the **Survey** tab of the mobile app. A survey left half done stays on the phone and can be carried on. **Find its corners** leads back to each corner with an arrow and a distance; only a receiver with a fixed position says to place the beacon, never phone GPS. Sizes show in plots, acres, hectares and square metres.
 
 - **Equipment.** Phone GPS gives an indicative size. An RTK receiver gives a title-grade one. Any receiver that sends NMEA (GGA and GST, with at least 6 decimals of a minute) works, over classic Bluetooth (Android only), Bluetooth Low Energy or Wi-Fi. The app fetches corrections over NTRIP and passes them to the receiver. Development builds also have a practice receiver.
 - **Who.** Survey officers, GIS officers, estate managers and administrators measure. Only a Survey officer signs. The self-service Surveyor role can do neither.
 - **Grading.** `TitleGradeRules` in the Domain project holds the limits. The server applies them and works out the area itself; the phone's figures are a preview. **The limits are working values. Have the Surveyor-General or a registered surveyor confirm them before live use.**
 - **Clashes.** A survey can't be signed if it overlaps a neighbouring signed boundary, or leaves its parent land, by a strip wider than 10 cm.
 - **Coordinates** are WGS 84 and UTM on WGS 84. They are not converted to the Minna datum, because the published conversion is only good to several metres.
-- **Plot sizes** belong to each ministry or estate. Its administrator manages the list, and picks the standard size, under **Plot sizes** in the web app; the mobile app reads it from the API. A new tenant starts with 60 ft by 120 ft (668.9 m²). An allotment keeps the size it was made with.
+- **Plot sizes** belong to each estate. Its administrator manages the list, and picks the standard size, under **Plot sizes** in the web app. A new tenant starts with 60 ft by 120 ft (668.9 m²). An allotment keeps the size it was made with.
 
 The surveyor's licence number is recorded as typed; it is not checked against a register.
 
@@ -141,7 +141,7 @@ SMS is logged rather than sent until an SMS provider (Termii or Africa's Talking
 
 1. **Foundation** (this): API, tenants, roles, auth, Flutter mobile app and ASP.NET Core web app shells, CI
 2. Land records and estate maps: built in the API and the web app
-3. Estate allocation (layouts, plots, reservations, allocation with double-sale guard, payment records, paper plans): built in the API and the web app, with printable letters; the phone screens in the new design come next
+3. Estate allocation (layouts, plots, reservations, allocation with double-sale guard, payment records, paper plans): built in the API and the web app, with printable letters; the mobile app has the estate map, allotting, payments, subscribers, paper plans and my land. Dividing land into plots, typing in a plan's figures and cancelling a payment or allocation are on the web only
 4. Applications and configurable workflow. Payments are recorded, not collected online
 5. GPS and RTK survey (phone GPS, GNSS receiver, NTRIP, surveyor sign-off): built on mobile; the survey plan document is still to come
 6. KYC, digital signing, QR verification, pilot

@@ -13,7 +13,7 @@ enum AreaUnit {
 
   static const squareMetresPerAcre = 4046.8564224;
 
-  /// One plot of 60 ft by 120 ft, until the ministry or estate sets its own.
+  /// One plot of 60 ft by 120 ft, until the estate sets its own.
   static const defaultPlot = 60 * 120 * 0.09290304;
 
   static AreaUnit parse(String name) => values.firstWhere((u) => u.apiName == name);
