@@ -69,6 +69,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         return client;
     }
 
+    /// <summary>A new member of staff with this role in the tenant.</summary>
+    public async Task<HttpClient> StaffAsync(string role, string tenant)
+    {
+        var (client, auth) = await NewUserAsync("Staff " + role);
+        var admin = (await PlatformAdminAsync()).InTenant(tenant);
+        (await admin.PostAsJsonAsync("/api/tenant/members", new GrantRoleRequest(auth.User.Email, role))).EnsureSuccessStatusCode();
+        return client.InTenant(tenant);
+    }
+
     private static int _counter;
 }
 
@@ -94,6 +103,12 @@ public sealed class ApiCollection : ICollectionFixture<ApiFactory>
 
 internal static class HttpExtensions
 {
+    public static async Task<T> ReadAsync<T>(this HttpResponseMessage res)
+    {
+        Assert.True(res.IsSuccessStatusCode, await res.Content.ReadAsStringAsync());
+        return (await res.Content.ReadFromJsonAsync<T>())!;
+    }
+
     public static HttpClient InTenant(this HttpClient client, string slug)
     {
         client.DefaultRequestHeaders.Remove(TenantHeader.Name);

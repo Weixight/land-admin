@@ -1,0 +1,175 @@
+using LandAdmin.Application.Audit;
+using LandAdmin.Application.Common;
+using LandAdmin.Application.Common.Interfaces;
+using LandAdmin.Application.Common.Models;
+using LandAdmin.Application.Common.Tenancy;
+using LandAdmin.Application.Land;
+using LandAdmin.Contracts;
+using LandAdmin.Domain.Land;
+using LandAdmin.Domain.Sales;
+using Microsoft.EntityFrameworkCore;
+
+namespace LandAdmin.Application.Sales;
+
+/// <summary>Gives land to subscribers: reserve it, confirm the allotment, or cancel and free it.</summary>
+public sealed class Allocations(
+    IApplicationDbContext db, ITenantContext tenant, ICurrentUser current, LandRegister register, AuditLog audit, TimeProvider clock)
+{
+    private const int MaxParcels = 200;
+
+    public async Task<Result<IReadOnlyList<AllocationDto>>> ListAsync(string? status, int? skip, int? take, CancellationToken ct)
+    {
+        IQueryable<Allocation> found = db.Allocations;
+        if (status.Clean() is { } text)
+        {
+            if (!Enum.TryParse<AllocationStatus>(text, ignoreCase: true, out var wanted) || !Enum.IsDefined(wanted))
+                return Error.Validation("status", "Choose reserved, allotted or cancelled.");
+            found = found.Where(a => a.Status == wanted);
+        }
+        return new Result<IReadOnlyList<AllocationDto>>(await ToDtosAsync(found.OrderByDescending(a => a.CreatedAt).ThenBy(a => a.Id).Page(skip, take), ct), null);
+    }
+
+    public async Task<Result<AllocationDto>> GetAsync(Guid id, CancellationToken ct) =>
+        (await ToDtosAsync(db.Allocations.Where(a => a.Id == id), ct)).SingleOrDefault() is { } found ? found : NoAllocation();
+
+    public async Task<Result<AllocationDto>> ReserveAsync(CreateAllocationRequest req, CancellationToken ct)
+    {
+        if (tenant.TenantId is not { } tenantId) return Error.BadRequest($"This call needs the {TenantHeader.Name} header.");
+        var subscriber = await db.Subscribers.AsNoTracking().FirstOrDefaultAsync(s => s.Id == req.SubscriberId, ct);
+        if (subscriber is null) return Error.Validation("subscriberId", "Choose a subscriber of this estate.");
+        if (req.Parcels is not { Count: >= 1 and <= MaxParcels }) return Error.Validation("parcels", $"Choose 1 to {MaxParcels} pieces of land.");
+        if (req.Parcels.Select(p => p.LandId).Distinct().Count() != req.Parcels.Count) return Error.Validation("parcels", "The same land is listed twice.");
+        if (!req.Parcels.All(p => Money.IsValid(p.Price))) return Error.Validation("parcels", "Give each price in naira, zero or more, with up to two decimals.");
+        if (req.Parcels.Sum(p => p.Price) > Money.Max) return Error.Validation("parcels", "The total price is too large.");
+        if (req.AgreedOn > clock.Today()) return Error.Validation("agreedOn", "The date can't be in the future.");
+        var file = req.FileNumber.Clean();
+        if (file?.Length > 60) return Error.Validation("fileNumber", "The file number can be up to 60 characters.");
+        if (file is not null && await db.Allocations.AnyAsync(a => a.FileNumber == file, ct)) return Error.Conflict($"File number {file} is already on another allocation.");
+
+        var ids = req.Parcels.Select(p => p.LandId).ToList();
+        var lands = await db.LandUnits.Where(l => ids.Contains(l.Id)).ToDictionaryAsync(l => l.Id, ct);
+        if (lands.Count != ids.Count) return Error.Validation("parcels", "One of these pieces of land is not in this estate.");
+
+        Allocation allocation;
+        try
+        {
+            allocation = new Allocation(tenantId, subscriber.Id, file, req.AgreedOn ?? clock.Today(), req.Parcels.Select(p => (lands[p.LandId], p.Price)));
+        }
+        catch (InvalidOperationException e)
+        {
+            return Error.Conflict(e.Message);
+        }
+        db.Allocations.Add(allocation);
+        audit.Record("allocation.reserved", "Allocation", allocation.Id.ToString(), $"{Names(lands.Values)} for {subscriber.Name} at {Money.Naira(allocation.Price)}");
+        return await SaveAsync(allocation.Id, ct);
+    }
+
+    public async Task<Result<AllocationDto>> AllotAsync(Guid id, ConfirmAllocationRequest req, CancellationToken ct)
+    {
+        if (current.UserId is not { } userId) return Error.Unauthorized();
+        var allocation = await db.Allocations.FirstOrDefaultAsync(a => a.Id == id, ct);
+        if (allocation is null) return NoAllocation();
+        if (allocation.Status != AllocationStatus.Reserved) return Error.Conflict("Only reserved land can be allotted.");
+        var remarks = req.Remarks.Clean();
+        if (remarks?.Length > 1000) return Error.Validation("remarks", "Remarks can be up to 1,000 characters.");
+        var balance = allocation.Price - await PaidAsync(id, ct);
+        if (balance > 0 && !req.DespiteBalance) return Error.Conflict($"{Money.Naira(balance)} is still owed. Record the payment first, or choose to allot despite the balance.");
+
+        allocation.Allot(userId, remarks, clock.GetUtcNow());
+        audit.Record("allocation.allotted", "Allocation", id.ToString(), balance > 0 ? $"With {Money.Naira(balance)} still owed. {remarks}".TrimEnd() : remarks);
+        return await SaveAsync(id, ct);
+    }
+
+    /// <summary>Frees the land. The payments stay on record, so the estate can see what it may have to refund.</summary>
+    public async Task<Result<AllocationDto>> CancelAsync(Guid id, CancelAllocationRequest req, CancellationToken ct)
+    {
+        var allocation = await db.Allocations.FirstOrDefaultAsync(a => a.Id == id, ct);
+        if (allocation is null) return NoAllocation();
+        if (allocation.Status == AllocationStatus.Cancelled) return Error.Conflict("This allocation is already cancelled.");
+        if (req.Reason.Clean() is not { Length: <= 1000 } reason) return Error.Validation("reason", "Say why it is cancelled, in up to 1,000 characters.");
+
+        var lands = await db.LandUnits.Where(l => l.AllocationId == id).ToListAsync(ct);
+        allocation.Cancel(reason, lands, clock.GetUtcNow());
+        audit.Record("allocation.cancelled", "Allocation", id.ToString(), $"{Names(lands)}: {reason}");
+        return await SaveAsync(id, ct);
+    }
+
+    public async Task<SalesSummaryDto> SummaryAsync(CancellationToken ct)
+    {
+        var parcels = await (
+            from l in db.LandUnits
+            where l.Kind == LandKind.Allotment
+            select new
+            {
+                Kept = l.Use == LandUse.Reserved,
+                Status = db.Allocations.Where(a => a.Id == l.AllocationId).Select(a => (AllocationStatus?)a.Status).FirstOrDefault(),
+                Size = db.BoundarySurveys.Where(s => s.Id == l.SignedSurveyId).Select(s => (double?)s.SquareMetres).FirstOrDefault()
+                    ?? db.PaperPlans.Where(p => p.Id == l.AdoptedPlanId).Select(p => p.SquareMetres).FirstOrDefault()
+                    ?? l.AllottedSquareMetres ?? 0,
+            }).ToListAsync(ct);
+        var free = parcels.Where(p => p.Status is null && !p.Kept).ToList();
+
+        var held = db.Allocations.Where(a => a.Status != AllocationStatus.Cancelled);
+        var price = await held.SumAsync(a => a.Price, ct);
+        var paid = await db.Payments.Where(p => p.VoidedAt == null && held.Any(a => a.Id == p.AllocationId)).SumAsync(p => p.Amount, ct);
+        return new SalesSummaryDto(await db.Subscribers.CountAsync(ct), free.Count,
+            parcels.Count(p => p.Status == AllocationStatus.Reserved), parcels.Count(p => p.Status == AllocationStatus.Allotted),
+            parcels.Count(p => p.Kept), free.Sum(p => p.Size), price, paid, price - paid);
+    }
+
+    internal static Error NoAllocation() => Error.NotFound("No such allocation here.");
+
+    internal Task<decimal> PaidAsync(Guid allocationId, CancellationToken ct) =>
+        db.Payments.Where(p => p.AllocationId == allocationId && p.VoidedAt == null).SumAsync(p => p.Amount, ct);
+
+    internal Task<IReadOnlyList<AllocationDto>> OfSubscriberAsync(Guid subscriberId, CancellationToken ct) =>
+        ToDtosAsync(db.Allocations.Where(a => a.SubscriberId == subscriberId).OrderByDescending(a => a.CreatedAt), ct);
+
+    /// <summary>What these subscribers hold now, leaving out cancelled allocations.</summary>
+    internal Task<IReadOnlyList<AllocationDto>> HeldByAsync(IReadOnlyCollection<Guid> subscriberIds, CancellationToken ct) =>
+        ToDtosAsync(db.Allocations.Where(a => subscriberIds.Contains(a.SubscriberId) && a.Status != AllocationStatus.Cancelled), ct);
+
+    private static string Names(IEnumerable<LandUnit> lands)
+    {
+        var references = lands.Select(l => l.Reference).Order().ToList();
+        return references.Count <= 10 ? string.Join(", ", references) : $"{string.Join(", ", references.Take(10))} and {references.Count - 10} more";
+    }
+
+    private async Task<Result<AllocationDto>> SaveAsync(Guid id, CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Error.Conflict("Someone else changed this land or its payments just now. Refresh and try again.");
+        }
+        return await GetAsync(id, ct);
+    }
+
+    private async Task<IReadOnlyList<AllocationDto>> ToDtosAsync(IQueryable<Allocation> query, CancellationToken ct)
+    {
+        var rows = await query.AsNoTracking().Select(a => new
+        {
+            Allocation = a,
+            Subscriber = db.Subscribers.Where(s => s.Id == a.SubscriberId).Select(s => new { s.Name, s.Phone }).First(),
+            Paid = db.Payments.Where(p => p.AllocationId == a.Id && p.VoidedAt == null).Sum(p => p.Amount),
+        }).ToListAsync(ct);
+
+        var landIds = rows.SelectMany(r => r.Allocation.Parcels).Select(p => p.LandUnitId).Distinct().ToList();
+        var lands = (await register.ToDtosAsync(db.LandUnits.Where(l => landIds.Contains(l.Id)), ct)).ToDictionary(l => l.Id);
+        var estateIds = lands.Values.Select(l => l.ParentId).Distinct().ToList();
+        var estates = await db.LandUnits.Where(l => estateIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.Reference, ct);
+
+        return rows.Select(r =>
+        {
+            var a = r.Allocation;
+            return new AllocationDto(a.Id, a.FileNumber, a.Status.ToString(), a.SubscriberId, r.Subscriber.Name, r.Subscriber.Phone,
+                a.Parcels.Select(p => (Parcel: p, Land: lands[p.LandUnitId])).OrderBy(x => x.Land.Reference).Select(x => new AllocatedParcelDto(
+                    x.Land.Id, x.Land.Reference, x.Land.Name, x.Land.Block, x.Land.Use, estates[x.Land.ParentId!.Value],
+                    x.Land.AllottedSize, LandRegister.SizeOf(x.Land), x.Parcel.Price)).ToList(),
+                a.Price, r.Paid, a.Price - r.Paid, a.AgreedOn, a.AllottedAt, a.CancelledAt, a.Remarks);
+        }).ToList();
+    }
+}

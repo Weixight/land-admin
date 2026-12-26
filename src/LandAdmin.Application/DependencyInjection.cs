@@ -1,7 +1,9 @@
 using LandAdmin.Application.Audit;
 using LandAdmin.Application.Auth;
 using LandAdmin.Application.Common.Tenancy;
+using LandAdmin.Application.Files;
 using LandAdmin.Application.Land;
+using LandAdmin.Application.Sales;
 using LandAdmin.Application.Tenants;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -28,6 +30,11 @@ public static class DependencyInjection
         services.AddScoped<LandRegister>();
         services.AddScoped<BoundaryChecks>();
         services.AddScoped<LandSurveys>();
+        services.AddScoped<PaperPlans>();
+        services.AddScoped<FileStore>();
+        services.AddScoped<Subscribers>();
+        services.AddScoped<Allocations>();
+        services.AddScoped<Payments>();
         return services;
     }
 }

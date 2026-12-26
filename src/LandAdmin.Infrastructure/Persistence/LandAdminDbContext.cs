@@ -3,8 +3,10 @@ using LandAdmin.Application.Common.Interfaces;
 using LandAdmin.Application.Common.Tenancy;
 using LandAdmin.Domain.Audit;
 using LandAdmin.Domain.Common;
+using LandAdmin.Domain.Files;
 using LandAdmin.Domain.Identity;
 using LandAdmin.Domain.Land;
+using LandAdmin.Domain.Sales;
 using LandAdmin.Domain.Tenancy;
 using LandAdmin.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -25,6 +27,11 @@ public sealed class LandAdminDbContext(DbContextOptions<LandAdminDbContext> opti
     public DbSet<PhoneOtp> PhoneOtps => Set<PhoneOtp>();
     public DbSet<LandUnit> LandUnits => Set<LandUnit>();
     public DbSet<BoundarySurvey> BoundarySurveys => Set<BoundarySurvey>();
+    public DbSet<PaperPlan> PaperPlans => Set<PaperPlan>();
+    public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
+    public DbSet<Subscriber> Subscribers => Set<Subscriber>();
+    public DbSet<Allocation> Allocations => Set<Allocation>();
+    public DbSet<Payment> Payments => Set<Payment>();
 
     public IQueryable<TenantMembership> MembershipsInAllTenants => TenantMemberships.IgnoreQueryFilters([TenantFilter]);
 

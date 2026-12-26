@@ -11,11 +11,12 @@ internal static class LandEndpoints
     // The public Surveyor role is not here: anyone can take it, so an administrator must grant Survey officer.
     private static readonly TenantRole[] CanMeasure =
         [TenantRole.SurveyOfficer, TenantRole.GisOfficer, TenantRole.EstateManager, TenantRole.Administrator];
+    private static readonly TenantRole[] CanAdopt = [TenantRole.SurveyOfficer, TenantRole.EstateManager, TenantRole.Administrator];
     private static readonly TenantRole[] CanView = [.. CanMeasure, TenantRole.Approver];
 
     public static void MapLandEndpoints(this IEndpointRouteBuilder app)
     {
-        var api = app.MapGroup("/api/tenant").WithTags("Land and surveys").RequireAuthorization();
+        var api = app.MapGroup("/api/tenant").WithTags("Land, surveys and paper plans").RequireAuthorization();
 
         api.MapGet("/plot-sizes", (PlotSizes sizes, CancellationToken ct) => sizes.ListAsync(ct)).RequireTenant(CanView);
         api.MapPost("/plot-sizes", async (SavePlotSizeRequest req, PlotSizes sizes, CancellationToken ct) =>
@@ -34,6 +35,28 @@ internal static class LandEndpoints
             (await land.GetAsync(id, ct)).ToHttp()).RequireTenant(CanView);
         api.MapPost("/land/{id:guid}/allotments", async (Guid id, CreateAllotmentRequest req, LandRegister land, CancellationToken ct) =>
             (await land.AllotAsync(id, req, ct)).ToHttp(l => Results.Created($"/api/tenant/land/{l.Id}", l))).RequireTenant(CanMeasure);
+
+        api.MapPost("/land/{id:guid}/layout", async (Guid id, SetOutLayoutRequest req, LandRegister land, CancellationToken ct) =>
+            (await land.SetOutAsync(id, req, ct)).ToHttp()).RequireTenant(CanMeasure);
+        api.MapDelete("/land/{id:guid}", async (Guid id, LandRegister land, CancellationToken ct) =>
+            (await land.RemoveAsync(id, ct)).ToHttp(Results.NoContent())).RequireTenant(TenantRole.EstateManager, TenantRole.Administrator);
+
+        api.MapPost("/land/{id:guid}/plans", async (Guid id, ImportPlanRequest req, PaperPlans plans, CancellationToken ct) =>
+            (await plans.ImportAsync(id, req, ct)).ToHttp(p => Results.Created($"/api/tenant/plans/{p.Id}", p))).RequireTenant(CanMeasure);
+        api.MapGet("/plans/{id:guid}", async (Guid id, PaperPlans plans, CancellationToken ct) =>
+            (await plans.GetAsync(id, ct)).ToHttp()).RequireTenant(CanView);
+        api.MapGet("/plans/{id:guid}/file", async (Guid id, PaperPlans plans, CancellationToken ct) =>
+            (await plans.FileAsync(id, ct)).ToHttp(f => f.ToDownload())).RequireTenant(CanView);
+        api.MapPut("/plans/{id:guid}/title", async (Guid id, PlanTitleDto req, PaperPlans plans, CancellationToken ct) =>
+            (await plans.DescribeAsync(id, req, ct)).ToHttp()).RequireTenant(CanMeasure);
+        api.MapPut("/plans/{id:guid}/boundary", async (Guid id, DigitizePlanRequest req, PaperPlans plans, CancellationToken ct) =>
+            (await plans.DigitizeAsync(id, req, ct)).ToHttp()).RequireTenant(CanMeasure);
+        api.MapPost("/plans/{id:guid}/adopt", async (Guid id, PaperPlans plans, CancellationToken ct) =>
+            (await plans.AdoptAsync(id, ct)).ToHttp()).RequireTenant(CanAdopt);
+        api.MapPost("/plans/{id:guid}/reopen", async (Guid id, PaperPlans plans, CancellationToken ct) =>
+            (await plans.ReopenAsync(id, ct)).ToHttp()).RequireTenant(CanAdopt);
+        api.MapDelete("/plans/{id:guid}", async (Guid id, PaperPlans plans, CancellationToken ct) =>
+            (await plans.RemoveAsync(id, ct)).ToHttp(Results.NoContent())).RequireTenant(CanMeasure);
 
         api.MapPost("/land/{id:guid}/surveys", async (Guid id, SubmitSurveyRequest req, LandSurveys surveys, CancellationToken ct) =>
             (await surveys.SubmitAsync(id, req, ct)).ToHttp()).RequireTenant(CanMeasure);

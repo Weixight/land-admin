@@ -27,19 +27,9 @@ public sealed class LandSurveyTests(ApiFactory api)
 
     private static SubmitSurveyRequest Rtk(List<SurveyPointDto> points) => new(Guid.NewGuid(), "RtkReceiver", "Test receiver", "caster/MOUNT", 1.8, points, points[0]);
 
-    private async Task<HttpClient> StaffAsync(string role, string tenant = DemoData.GreenfieldSlug)
-    {
-        var (client, auth) = await api.NewUserAsync("Staff " + role);
-        var admin = (await api.PlatformAdminAsync()).InTenant(tenant);
-        (await admin.PostAsJsonAsync("/api/tenant/members", new GrantRoleRequest(auth.User.Email, role))).EnsureSuccessStatusCode();
-        return client.InTenant(tenant);
-    }
+    private Task<HttpClient> StaffAsync(string role, string tenant = DemoData.GreenfieldSlug) => api.StaffAsync(role, tenant);
 
-    private static async Task<T> Read<T>(HttpResponseMessage res)
-    {
-        Assert.True(res.IsSuccessStatusCode, await res.Content.ReadAsStringAsync());
-        return (await res.Content.ReadFromJsonAsync<T>())!;
-    }
+    private static Task<T> Read<T>(HttpResponseMessage res) => res.ReadAsync<T>();
 
     private static async Task<LandDto> AddLandAsync(HttpClient c) =>
         await Read<LandDto>(await c.PostAsJsonAsync("/api/tenant/land", new CreateLandRequest(Ref("LAND"), "Test land")));

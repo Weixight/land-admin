@@ -9,20 +9,34 @@ public sealed record SavePlotSizeRequest(string? Name, double? WidthFeet, double
 /// <summary>A size on the basis it was allotted: Plot, Acre, Hectare or SquareMetre.</summary>
 public sealed record LandSizeDto(double Quantity, string Unit);
 
-public sealed record CreateLandRequest(string Reference, string? Name);
+/// <param name="StatedSize">The size on the land's title documents, in acres, hectares or square metres. Used until the land has a boundary.</param>
+public sealed record CreateLandRequest(string Reference, string? Name, LandSizeDto? StatedSize = null);
 
 /// <param name="PlotSizeId">Which of the estate's plot sizes to allot. The standard one if left out.</param>
-public sealed record CreateAllotmentRequest(string Reference, string? Name, LandSizeDto Size, Guid? PlotSizeId = null);
+/// <param name="Use">Residential, Commercial, Industrial, Farmland, Mixed, or Reserved for land the estate keeps.</param>
+/// <param name="Block">The block of the layout it is in, such as "A".</param>
+public sealed record CreateAllotmentRequest(string Reference, string? Name, LandSizeDto Size, Guid? PlotSizeId = null, string? Use = null, string? Block = null);
+
+/// <summary>
+/// Sets out many equal pieces at once. They are numbered on from <paramref name="FirstNumber"/>, so block "A" of
+/// land "GF" becomes GF-A-001, GF-A-002 and so on.
+/// </summary>
+public sealed record SetOutLayoutRequest(string Block, int FirstNumber, int Count, LandSizeDto Size, Guid? PlotSizeId = null, string? Use = null);
 
 /// <summary>An entire parcel (Kind WholeLand) or one allotment inside it (Kind Allotment).</summary>
+/// <param name="PlanSquareMetres">The size from its adopted paper plan.</param>
+/// <param name="Availability">Available, Reserved, Allotted or Kept (by the estate). Empty for a whole land.</param>
+/// <param name="SubscriberName">Who the land is reserved for or allotted to.</param>
 public sealed record LandDto(
     Guid Id, Guid? ParentId, string Kind, string Reference, string Name, string PlotSizeName, double PlotSquareMetres,
-    LandSizeDto? AllottedSize, double? AllottedSquareMetres, double? SurveyedSquareMetres, Guid? SignedSurveyId, int AllotmentCount);
+    LandSizeDto? AllottedSize, double? AllottedSquareMetres, double? SurveyedSquareMetres, Guid? SignedSurveyId, int AllotmentCount,
+    string? Use, string? Block, double? StatedSquareMetres, double? PlanSquareMetres, Guid? AdoptedPlanId,
+    string? Availability, Guid? AllocationId, string? SubscriberName);
 
-/// <summary>A land with its allotments and surveys. The totals are for a whole land.</summary>
+/// <summary>A land with its allotments, surveys and paper plans. The totals are for a whole land.</summary>
 public sealed record LandDetailDto(
     LandDto Land, IReadOnlyList<LandDto> Allotments, IReadOnlyList<SurveySummaryDto> Surveys,
-    double AllottedSquareMetres, double? RemainingSquareMetres);
+    double AllottedSquareMetres, double? RemainingSquareMetres, IReadOnlyList<PlanSummaryDto> Plans);
 
 public sealed record SurveySummaryDto(
     Guid Id, string Method, string Grade, string Status, double SquareMetres, double AreaUncertainty,
