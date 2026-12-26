@@ -1,13 +1,13 @@
 # Land Administration Platform
 
-A multi-tenant platform for state ministries of lands and for private estates that allocate plots from large parcels. Citizens, buyers and surveyors use one account across every ministry and estate they deal with.
+An app for private estate companies. They keep a map of their land, divide it into plots or farm parcels, allot it to subscribers, record what was paid for it, and survey it. Each company sees only its own records. Government land will be a separate app.
 
-There are two apps on one API: a Flutter mobile app for Android and iOS, and an ASP.NET Core MVC web app. Both serve every role, from citizens and buyers to ministry and estate staff, and both call the same ASP.NET Core API backed by SQL Server.
+There are two apps on one API: a Flutter mobile app for Android and iOS, and an ASP.NET Core MVC web app. Both are for estate staff and their subscribers, and both call the same ASP.NET Core API backed by SQL Server.
 
 | Folder | What it is |
 | --- | --- |
 | `mobile/` | Flutter mobile app for Android and iOS |
-| `src/LandAdmin.Web` | ASP.NET Core MVC web app: dashboard template with sidebar, workspace switcher, team, activity log; calls the API from the server, tokens kept in an encrypted cookie |
+| `src/LandAdmin.Web` | ASP.NET Core MVC web app: estate maps, allotting land, subscribers, payments, paper plans and surveys; calls the API from the server, tokens kept in an encrypted cookie |
 | `src/LandAdmin.Api` | ASP.NET Core 10 API: thin HTTP endpoints over the Application use cases |
 | `src/LandAdmin.Client` | Typed HTTP client for the API, used by the web app |
 | `src/LandAdmin.Application` | Use cases (sign-up, sign-in, tokens, phone codes, tenants, members, audit) and the interfaces they need |
@@ -61,7 +61,9 @@ flutter run                             # a connected phone or emulator
 
 In Visual Studio, open `LandAdmin.sln`, right-click the solution, choose **Configure Startup Projects**, and start both `LandAdmin.Api` and `LandAdmin.Web`.
 
-In Development the API creates three demo tenants (Oyo State Ministry of Lands, a neutral demo state, and Greenfield Estate under Oyo) and a platform admin, `admin@land-admin.local` / `ChangeMe123`, who administers all three. The OpenAPI document is at `/openapi/v1.json`.
+The web pages are server-rendered with their own style sheet (`wwwroot/css/site.css`) and small scripts for the maps (`wwwroot/js`). There is no front-end build and nothing is loaded from another site.
+
+In Development the API creates three demo tenants (Oyo State Ministry of Lands, a neutral demo state, and Greenfield Estate under Oyo) and a platform admin, `admin@land-admin.local` / `ChangeMe123`, who administers all three. Greenfield Estate also gets made-up land, subscribers and payments, unless it already has land. The web app shows private estates only. The OpenAPI document is at `/openapi/v1.json`.
 
 The mobile app finds the API at `http://10.0.2.2:5129/` on the Android emulator and `http://localhost:5129/` elsewhere. Point it at another server with `--dart-define=API_BASE_URL=https://api.example.org/`. The web app reads the API address from `Api:BaseUrl`.
 
@@ -91,13 +93,21 @@ Staff measure an entire parcel, or an allotment inside it, from **Land and surve
 
 The surveyor's licence number is recorded as typed; it is not checked against a register.
 
-## Subscribers, allotment and payments
+## Estate maps
 
-For private estates. These are in the API; the web and mobile screens follow with the new design.
+`GET /api/tenant/land/{id}/map` gives a land's boundary and the pieces inside it, in metres on the plan's own grid.
+
+- **Dividing.** Give the plot and road sizes and the open land is laid out in back-to-back rows with roads, up to 3,000 plots at a time. A preview is drawn before anything is saved. It is a planning layout: a licensed surveyor must approve it before corners are pegged.
+- **Cutting.** An exact size, such as 300 acres for a farm, is cut from one side of the open land.
+- **Where a boundary comes from.** A signed survey counts first, then an adopted paper plan, then the layout.
+
+## Subscribers, allotment and payments
 
 - **Land.** Add a whole land with the size on its title documents, then set out its pieces one at a time or a whole block at once (`POST /api/tenant/land/{id}/layout`). A piece can be in plots, acres, hectares or square metres, so a 500-acre farm is set out the same way as a plot. Roads and open space are set out as `Reserved` and can't be allocated.
 - **Allocation.** Reserve one or more pieces for a subscriber, confirm the allotment, or cancel it, which frees the land and keeps the record. A piece is held by one allocation at a time, and two people reserving it at once can't both succeed. Allotting land that isn't fully paid for has to be asked for.
 - **Payments.** Money is recorded, never collected online: amount, date, method, reference, payer details, receiving account, and a scan of the teller. A repeated reference or an overpayment is refused unless it is accepted on purpose. Payments are never edited or deleted. An Approver or Administrator voids a wrong one, with the reason.
+- **Payment plans.** The price is due at once, or as a first payment and equal monthly ones. What is overdue is worked out from the plan and the payments.
+- **My land.** Subscribers sign in with their own account. Once they confirm a phone number, they see the land and payments of every estate that has that number on their record.
 - **Who.** Estate managers and administrators sell and record payments. Approvers also see it all. Survey staff see who holds a plot, but not contact details or money.
 
 ## Paper survey plans
@@ -122,6 +132,7 @@ Files are stored in the database (`stored_files`). SQL Server Express and LocalD
 | `Jwt:SigningKey` | At least 32 characters. Use a secret store in production. |
 | `Database:MigrateOnStartup` | `true` in Development |
 | `Database:SeedDemoTenants` | `true` in Development only |
+| `Database:SeedDemoLand` | Made-up land and payments in the demo estate. `true` in Development only |
 | `Database:PlatformAdminEmail` / `PlatformAdminPassword` | Creates the first platform admin if missing |
 
 SMS is logged rather than sent until an SMS provider (Termii or Africa's Talking) is connected; the phone confirmation code appears in the API log.
@@ -129,8 +140,8 @@ SMS is logged rather than sent until an SMS provider (Termii or Africa's Talking
 ## Build plan
 
 1. **Foundation** (this): API, tenants, roles, auth, Flutter mobile app and ASP.NET Core web app shells, CI
-2. Land records and maps (SQL Server geography parcels, flutter_map on mobile, Leaflet on the web)
-3. Estate allocation (layouts, plots, reservations, allocation with double-sale guard, payment records, paper plans): built in the API; screens and allocation letters with QR are still to come
+2. Land records and estate maps: built in the API and the web app
+3. Estate allocation (layouts, plots, reservations, allocation with double-sale guard, payment records, paper plans): built in the API and the web app, with printable letters; the phone screens in the new design come next
 4. Applications and configurable workflow. Payments are recorded, not collected online
 5. GPS and RTK survey (phone GPS, GNSS receiver, NTRIP, surveyor sign-off): built on mobile; the survey plan document is still to come
 6. KYC, digital signing, QR verification, pilot

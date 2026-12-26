@@ -1,0 +1,49 @@
+@model IReadOnlyList<(TenantDto Estate, MyLandDto Land)>
+@{
+    ViewData["Title"] = "My land";
+    var session = ViewData[nameof(ApiSession)] as ApiSession;
+    var user = session!.Auth!.User;
+    var n = 0;
+}
+<main class="page">
+    <h1>My land</h1>
+    @if (!user.PhoneConfirmed)
+    {
+        <div class="box stack" style="max-width: 640px"><h2>Confirm your phone number</h2><p>Your estate has your phone number on its records. Confirm yours to see the land it holds for you.</p><a class="btn" style="align-self: flex-start" asp-controller="Account" asp-action="VerifyPhone">Confirm my number</a></div>
+    }
+    else if (Model.Count == 0)
+    {
+        <p style="max-width: 640px">No estate has a subscriber with the number @user.PhoneNumber. If you bought land, ask the estate to check the number on your record. If you work for an estate, ask its administrator to add @user.Email to the team.</p>
+    }
+    @foreach (var (estate, land) in Model)
+    {
+        <section class="stack"><h2 class="listhead">@estate.Name</h2>
+        @if (land.Allocations.Count == 0)
+        {
+            <p class="mute">No land is held for you here now.</p>
+        }
+        @foreach (var x in land.Allocations)
+        {
+            var a = x.Allocation;
+            var mine = a.Parcels.Select(p => p.LandId).ToList();
+            var id = "mine" + n++;
+            <div class="two" style="padding-bottom: 20px">
+                <div class="map" style="flex: none; height: 340px; border-radius: 8px" data-still="@id" data-near="1" data-mine="@string.Join(' ', mine)" data-label="Map showing @Display.Parcels(a)"></div>
+                <script type="application/json" id="@id">@Json.Serialize(MapData.Plain(x.Map, mine))</script>
+                <div class="stack">
+                    <div><h3 style="font-size: 24px">@Display.Parcels(a)</h3><p class="mute">@Display.EstateOf(a), @Display.Size(a.Parcels.Sum(p => p.SquareMetres)). @(a.Status == "Allotted" ? "Allotted to you" : "Reserved for you").</p></div>
+                    <div><div class="meter"><i style="width: @(FormattableString.Invariant($"{Math.Clamp(a.Price == 0 ? 100 : a.Paid / a.Price * 100, 0, 100):0.#}"))%"></i></div>
+                    <div class="between" style="margin-top: 8px"><span><b>@Display.Naira(a.Paid)</b> paid</span><span><b>@Display.Naira(Math.Max(0, a.Balance))</b> left</span></div></div>
+                    <div><div class="kv"><span>Next payment</span><b>@Display.Next(a)</b></div></div>
+                    <div><h3>Payments</h3>
+                    @foreach (var p in x.Payments)
+                    {
+                        <div class="rowbtn" style="cursor: default"><span>@Display.Method(p.Method)@(p.Reference is null ? "" : ", " + p.Reference)<br /><span class="mute">@Display.Day(p.PaidOn)</span></span><b>@Display.Naira(p.Amount)</b></div>
+                    }
+                    </div>
+                </div>
+            </div>
+        }
+        </section>
+    }
+</main>

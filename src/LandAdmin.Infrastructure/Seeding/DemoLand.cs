@@ -65,6 +65,11 @@ internal static class DemoLand
         var (palm, cassava) = (Farm("Oil palm", 300), Farm("Cassava", 120));
         Farm("", 80);
 
+        // Land points at its plan and its allocation, and they point back, so it is saved first.
+        await db.SaveChangesAsync(ct);
+        court.Land.AdoptPlan(court.Plan);
+        farms.Land.AdoptPlan(farms.Plan);
+
         var receipt = 0;
         void Sell(Subscriber who, decimal price, int monthsAgo, decimal first, int months, int monthsPaid, bool allot, params LandUnit[] land)
         {
@@ -87,7 +92,7 @@ internal static class DemoLand
         await db.SaveChangesAsync(ct);
     }
 
-    private static (LandUnit Land, IReadOnlyList<PlanePoint> Corners) Add(
+    private static (LandUnit Land, PaperPlan Plan, IReadOnlyList<PlanePoint> Corners) Add(
         LandAdminDbContext db, Guid estateId, Guid staffId, string reference, string name, string planNumber, byte[] scan, (string Label, double East, double North)[] corners)
     {
         var land = LandUnit.Whole(estateId, reference, name);
@@ -96,11 +101,10 @@ internal static class DemoLand
         var entry = new DigitizePlanRequest("Coordinates", "Wgs84Utm31", Corners: corners.Select(c => new PlanCornerDto(c.Label, c.East, c.North)).ToList());
         plan.Digitize(PlanDigitizer.Read(entry).Value!, JsonSerializer.Serialize(entry, JsonSerializerOptions.Web));
         plan.Adopt(staffId, DateTimeOffset.UtcNow);
-        land.AdoptPlan(plan);
         db.LandUnits.Add(land);
         db.StoredFiles.Add(file);
         db.PaperPlans.Add(plan);
-        return (land, plan.Corners.Select(c => c.Position).ToList());
+        return (land, plan, plan.Corners.Select(c => c.Position).ToList());
     }
 
     private static byte[] Scan()

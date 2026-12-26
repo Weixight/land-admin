@@ -1,0 +1,82 @@
+@model AllotModel
+@{
+    var f = Model.Form;
+    var land = Model.Detail.Land;
+    ViewData["Title"] = "Allot land";
+    ViewData["Nav"] = "estates";
+    ViewData["Estate"] = land.Id;
+    var hasMap = Model.Map.Boundary.Count > 0 || Model.Map.Plots.Count > 0;
+    var free = Model.Detail.Allotments.Where(a => a.Availability == "Available").ToList();
+    var drawn = Model.Map.Plots.Select(p => p.Id).ToHashSet();
+}
+<main class="split">
+    <section class="stage"><div class="map" id="map" data-label="Map of @Display.NameOf(land)">
+        <div class="map-pick"><nav class="seg" aria-label="Estate">
+            @foreach (var e in Model.Estates)
+            {
+                <a href="@Url.Action("Allot", new { estate = e.Id })" aria-current="@(e.Id == land.Id ? "page" : null)">@Display.NameOf(e)</a>
+            }
+        </nav></div>
+        @if (!hasMap)
+        {
+            <div class="map-card" style="top: 84px"><h2>No map yet</h2><p>This land has no digital boundary. You can still choose from its list of plots.</p></div>
+        }
+    </div></section>
+    <aside class="side wide">
+        <div class="stack"><h1>Allot land</h1><div class="steps" id="steps">@foreach (var (t, i) in new[] { "Land", "Subscriber", "Price", "Confirm" }.Select((t, i) => (t, i + 1))) { <button type="button" data-step="@i">@t</button> }</div></div>
+        <form asp-action="Allot" method="post" id="allot" class="stack" data-step="@Model.Step" data-cut="@Url.Action("PreviewCut", new { estate = land.Id })" novalidate>
+            <input type="hidden" name="Estate" value="@land.Id" />
+            <section class="stack" data-page="1">
+                <div class="seg even" role="group" aria-label="How to choose the land"><button type="button" data-by="Plots" aria-pressed="false">Choose plots</button><button type="button" data-by="Area" aria-pressed="false" disabled="@(Model.Map.Boundary.Count == 0)">Cut an exact size</button></div>
+                <input type="hidden" name="By" value="@f.By" />
+                <div class="stack" data-when="Plots">
+                    <p>@(free.Count == 0 ? "Nothing here is available. Cut an exact size from open land, or divide it into plots first." : "Select one or more white plots on the map. Land held by others can’t be chosen.")</p>
+                    <div id="plots" hidden>@foreach (var p in free) { <input type="checkbox" name="Plots" value="@p.Id" checked="@f.Plots.Contains(p.Id)" data-label="@p.Label" data-metres="@FormattableString.Invariant($"{Display.SizeOf(p)}")" data-farm="@(p.Use == "Farmland" ? "1" : null)" /> }</div>
+                    @if (free.Any(p => !drawn.Contains(p.Id)))
+                    {
+                        <label class="lab">Not on the map<select class="inp" id="loose"><option value="">Choose from the list</option>@foreach (var p in free.Where(p => !drawn.Contains(p.Id))) { <option value="@p.Id">@p.Reference, @Display.Size(p.AllottedSize!)</option> }</select></label>
+                    }
+                </div>
+                <div class="stack" data-when="Area">
+                    <p>For farms and large parcels. Enter how much this subscriber takes, and the new boundary is drawn on the map.</p>
+                    <div class="grid2"><label class="lab">Size<input name="Quantity" value="@f.Quantity" class="inp" type="number" min="0" step="any" /></label>
+                    <label class="lab">Unit<select name="Unit" class="inp">@foreach (var (v, t) in new[] { ("Acre", "Acres"), ("Hectare", "Hectares"), ("SquareMetre", "Square metres") }) { <option value="@v" selected="@(v == f.Unit)">@t</option> }</select></label></div>
+                    <input type="range" id="slide" min="1" max="100" step="1" aria-label="Size" />
+                    <label class="lab"><span>What it will be used for <span class="hint">optional, such as oil palm</span></span><input name="UsedFor" value="@f.UsedFor" class="inp" maxlength="200" /></label>
+                </div>
+                <div><div class="sm mute">Chosen</div><div class="big" style="font-size: 26px" data-show="land">Nothing yet</div><div data-show="size"></div></div>
+            </section>
+            <section class="stack" data-page="2">
+                <label class="lab">Subscriber<select name="SubscriberId" class="inp" id="who"><option value="">New subscriber</option>@foreach (var s in Model.Subscribers.OrderBy(s => s.Name)) { <option value="@s.Id" selected="@(s.Id == f.SubscriberId)">@s.Name, @s.Phone</option> }</select></label>
+                <div class="stack" id="new">
+                    <div class="grid2"><label class="lab">Full name or company<input name="Name" value="@f.Name" class="inp" maxlength="200" /></label>
+                    <label class="lab">Kind<select name="Kind" class="inp"><option value="Individual">A person</option><option value="Organisation" selected="@(f.Kind == "Organisation")">A company or group</option></select></label></div>
+                    <label class="lab">Phone<input name="Phone" value="@f.Phone" class="inp" inputmode="tel" /></label>
+                    <label class="lab">Address<input name="Address" value="@f.Address" class="inp" maxlength="400" /></label>
+                    <div class="grid2"><label class="lab">Next of kin<input name="KinName" value="@f.KinName" class="inp" maxlength="200" /></label><label class="lab">Their phone<input name="KinPhone" value="@f.KinPhone" class="inp" inputmode="tel" /></label></div>
+                </div>
+            </section>
+            <section class="stack" data-page="3">
+                <label class="lab"><span>Agreed price (₦) <span class="hint">for all of this land together</span></span><input name="Price" value="@f.Price" class="inp" inputmode="decimal" data-money /></label>
+                <fieldset class="stack-s"><legend class="lab" style="padding-bottom: 6px">How it will be paid</legend>
+                    <label class="choice"><input type="radio" name="Pay" value="Once" checked="@(f.Pay != "Monthly")" /><span><b>All at once</b><br />Due on the agreed date</span></label>
+                    <label class="choice"><input type="radio" name="Pay" value="Monthly" checked="@(f.Pay == "Monthly")" /><span><b>In monthly payments</b><br />A first payment, then the same amount each month</span></label></fieldset>
+                <div class="grid2" id="monthly"><label class="lab">First payment (₦)<input name="FirstPayment" value="@f.FirstPayment" class="inp" inputmode="decimal" data-money /></label><label class="lab">Months after that<input name="Months" value="@f.Months" class="inp" type="number" min="1" max="120" step="1" /></label></div>
+                <p id="then" class="b" role="status"></p>
+                <div class="grid2"><label class="lab">Agreed on<input name="AgreedOn" value="@((f.AgreedOn ?? Display.Today).ToString("yyyy-MM-dd"))" max="@Display.Today.ToString("yyyy-MM-dd")" type="date" class="inp" /></label><label class="lab"><span>Your file number <span class="hint">optional</span></span><input name="FileNumber" value="@f.FileNumber" class="inp" maxlength="60" /></label></div>
+            </section>
+            <section class="stack" data-page="4">
+                <div><div class="kv"><span>Land</span><b data-show="land"></b></div><div class="kv"><span>Size</span><b data-show="size"></b></div><div class="kv"><span>Subscriber</span><b data-show="who"></b></div><div class="kv"><span>Agreed price</span><b data-show="price"></b></div><div class="kv"><span>Payment</span><b data-show="plan"></b></div></div>
+                <fieldset class="stack-s"><legend class="vh">What happens now</legend>
+                    <label class="choice"><input type="radio" name="AllotNow" value="false" checked="@(!f.AllotNow)" /><span><b>Reserve it until it is paid for</b><br />Nobody else can take it. You allot it when the money is complete.</span></label>
+                    <label class="choice"><input type="radio" name="AllotNow" value="true" checked="@f.AllotNow" /><span><b>Allot it now, before it is paid for</b><br /><span data-show="price"></span> is recorded as still to be paid.</span></label></fieldset>
+            </section>
+            <p class="err" role="alert" id="error" hidden="@(Model.Error is null)">@Model.Error</p>
+            <div class="row" style="flex-wrap: nowrap"><button type="button" class="ghost" id="back">Back</button><button type="submit" class="btn grow" id="next">Next</button></div>
+        </form>
+    </aside>
+</main>
+<script type="application/json" id="land">@Json.Serialize(Model.Map)</script>
+@section Scripts {
+<script src="~/js/allot.js" asp-append-version="true"></script>
+}

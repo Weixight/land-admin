@@ -2,7 +2,7 @@ using LandAdmin.Domain.Land;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.Geometries.Prepared;
 using NetTopologySuite.Index.Strtree;
-using NetTopologySuite.Operation.Union;
+using NetTopologySuite.Operation.OverlayNG;
 
 namespace LandAdmin.Application.Land;
 
@@ -10,6 +10,9 @@ namespace LandAdmin.Application.Land;
 public static class LayoutPlanner
 {
     public const int MaxPlots = 3000;
+
+    // Overlays are worked out to the millimetre. Finer than that, a neighbour's rounded corners leave hair-thin spikes.
+    private static readonly PrecisionModel Millimetre = new(1000);
 
     // A side road after about this much frontage, so that no row runs on without a turning.
     private const double MetresBetweenSideRoads = 110;
@@ -32,7 +35,9 @@ public static class LayoutPlanner
         // Rows follow the longest side, or run across it when that fits more plots in.
         var (a, b) = boundary.Select((p, i) => (p, boundary[(i + 1) % boundary.Count])).MaxBy(s => s.p.DistanceTo(s.Item2));
         var angle = Math.Atan2(b.North - a.North, b.East - a.East);
-        var best = new[] { angle, angle + Math.PI / 2 }.Select(t => Rows(boundary, inside, occupied, t, width, depth, road)).MaxBy(rows => rows.Sum(r => r.Count))!;
+        // Letters run west to east, or numbers do, whichever way round the boundary was entered.
+        static double Turned(double t) => Math.Cos(t) >= Math.Sin(t) ? t : t + Math.PI;
+        var best = new[] { angle, angle + Math.PI / 2 }.Select(t => Rows(boundary, inside, occupied, Turned(t), width, depth, road)).MaxBy(rows => rows.Sum(r => r.Count))!;
         return best.Sum(r => r.Count) > MaxPlots ? null : best;
     }
 
@@ -69,7 +74,7 @@ public static class LayoutPlanner
     {
         Geometry open = Boundaries.ToPolygon(boundary);
         var used = taken.Select(t => (Geometry)Boundaries.ToPolygon(t)).ToList();
-        if (used.Count > 0) open = open.Difference(UnaryUnionOp.Union(used));
+        if (used.Count > 0) open = OverlayNG.Overlay(open, UnaryUnionNG.Union(used, Millimetre), OverlayNG.DIFFERENCE, Millimetre);
         return Enumerable.Range(0, open.NumGeometries).Select(open.GetGeometryN).OfType<Polygon>().MaxBy(p => p.Area);
     }
 

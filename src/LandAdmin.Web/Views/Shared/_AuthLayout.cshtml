@@ -5,29 +5,26 @@
     <partial name="_Head" />
 </head>
 <body>
-<div class="auth">
-    <aside class="auth-aside">
-        <a class="logo" asp-controller="Home" asp-action="Index"><span class="logo-mark"><i class="bi bi-geo-alt-fill"></i></span>LAND ADMIN</a>
-        <h2>@(ViewData["AsideTitle"] ?? "Land services, from search to certificate.")</h2>
-        <p>@(ViewData["AsideText"] ?? "One account works with your state ministry and with every estate you buy from.")</p>
-        <ul class="points">
-            <li><i class="bi bi-check-circle-fill"></i>Search land and verify titles with a QR code</li>
-            <li><i class="bi bi-check-circle-fill"></i>Apply for a Certificate of Occupancy and track it</li>
-            <li><i class="bi bi-check-circle-fill"></i>Buy a plot and pay by instalments</li>
-            <li><i class="bi bi-check-circle-fill"></i>Survey with phone GPS or an RTK receiver</li>
-        </ul>
-        <div class="small" style="color:#7F948A"><i class="bi bi-shield-lock me-1"></i>Protected with sign-in lockout, phone confirmation and an audit trail.</div>
-    </aside>
-    <main class="auth-main">
-        <div class="auth-card">
-            <a class="logo d-lg-none mb-4" asp-controller="Home" asp-action="Index"><span class="logo-mark"><i class="bi bi-geo-alt-fill"></i></span>LAND ADMIN</a>
-            <partial name="_Flash" />
-            @RenderBody()
-        </div>
-    </main>
-</div>
-<script src="~/lib/jquery/dist/jquery.min.js"></script>
-<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-@await RenderSectionAsync("Scripts", required: false)
+<main class="door">
+    <div class="art" aria-hidden="true">
+        <svg viewBox="0 0 600 700" preserveAspectRatio="xMidYMid slice">
+            <rect width="600" height="700" fill="#DDE7CE" />
+            <path d="M-20 610 L640 520" stroke="#8A8390" stroke-width="30" /><path d="M-20 610 L640 520" stroke="#fff" stroke-width="1.5" stroke-dasharray="14 12" />
+            <path d="M70 90 L520 50 L560 470 L110 540 Z" fill="#E8CBAE" />
+            <g stroke="#5B4B63" stroke-width="1.5" transform="rotate(-5 300 300)">
+                <path fill="#fff" d="M100 110h62v110h-62zM162 110h62v110h-62zM348 110h62v110h-62zM100 264h62v110h-62zM224 264h62v110h-62zM410 264h62v110h-62zM162 374h62v110h-62zM348 374h62v110h-62z" />
+                <path fill="#EDB64B" d="M224 110h62v110h-62zM410 110h62v110h-62zM162 264h62v110h-62zM100 374h62v110h-62zM410 374h62v110h-62z" />
+                <path fill="#4B2A59" d="M286 110h62v110h-62zM286 264h62v110h-62zM348 264h62v110h-62zM224 374h62v110h-62zM286 374h62v110h-62z" />
+            </g>
+            <path d="M70 90 L520 50 L560 470 L110 540 Z" fill="none" stroke="#D21F3C" stroke-width="5" stroke-linejoin="round" />
+        </svg>
+    </div>
+    <div class="form">
+        <div class="row b" style="font-size: 17px"><partial name="_Mark" view-data='new ViewDataDictionary(ViewData) { ["Dark"] = true }' />Land Admin</div>
+        <partial name="_Flash" />
+        @RenderBody()
+    </div>
+</main>
+<script src="~/js/site.js" asp-append-version="true"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@ public sealed record SaveSubscriberRequest(
 public sealed record SubscriberDto(
     Guid Id, string Kind, string Name, string Phone, string? Email, string? Address, string? ContactPerson,
     string? NextOfKinName, string? NextOfKinPhone, string? FileNumber, DateTimeOffset AddedAt,
-    int ParcelCount, double SquareMetres, decimal Price, decimal Paid, decimal Balance);
+    int ParcelCount, double SquareMetres, decimal Price, decimal Paid, decimal Balance, decimal Overdue);
 
 public sealed record SubscriberDetailDto(SubscriberDto Subscriber, IReadOnlyList<AllocationDto> Allocations);
 
@@ -30,9 +30,11 @@ public sealed record CancelAllocationRequest(string Reason);
 
 /// <param name="Reference">The land's own reference.</param>
 /// <param name="EstateReference">The whole land it is in.</param>
+/// <param name="Label">Its short name on the map, such as A12.</param>
 /// <param name="SquareMetres">As surveyed, or from its paper plan, or else as promised.</param>
 public sealed record AllocatedParcelDto(
-    Guid LandId, string Reference, string Name, string? Block, string? Use, string EstateReference, LandSizeDto? Size, double SquareMetres, decimal Price);
+    Guid LandId, string Reference, string Name, string? Block, string? Use, string EstateReference, LandSizeDto? Size, double SquareMetres, decimal Price,
+    string Label, Guid EstateId, string EstateName);
 
 /// <param name="Status">Reserved, Allotted or Cancelled.</param>
 /// <param name="Balance">What is still owed. Below zero when more was paid than the price.</param>
@@ -67,7 +69,7 @@ public sealed record RecordPaymentRequest(
 public sealed record VoidPaymentRequest(string Reason);
 
 public sealed record PaymentDto(
-    Guid Id, Guid AllocationId, string SubscriberName, IReadOnlyList<string> LandReferences, decimal Amount, DateOnly PaidOn, string Method, string? Reference, PayerDto Payer,
+    Guid Id, Guid AllocationId, Guid SubscriberId, string SubscriberName, IReadOnlyList<string> LandReferences, decimal Amount, DateOnly PaidOn, string Method, string? Reference, PayerDto Payer,
     string? ReceivedInto, string? Note, bool HasEvidence, DateTimeOffset RecordedAt, string? RecordedByName,
     DateTimeOffset? VoidedAt, string? VoidedByName, string? VoidReason);
 

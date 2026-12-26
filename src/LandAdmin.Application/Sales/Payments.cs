@@ -142,12 +142,13 @@ public sealed class Payments(
         var about = await db.Allocations.Where(a => allocationIds.Contains(a.Id)).Select(a => new
         {
             a.Id,
+            a.SubscriberId,
             Subscriber = db.Subscribers.Where(s => s.Id == a.SubscriberId).Select(s => s.Name).First(),
             Lands = db.LandUnits.Where(l => a.Parcels.Any(p => p.LandUnitId == l.Id)).OrderBy(l => l.Reference).Select(l => l.Reference).ToList(),
         }).ToDictionaryAsync(a => a.Id, ct);
         var staff = payments.Select(p => p.RecordedByUserId).Concat(payments.Select(p => p.VoidedByUserId).OfType<Guid>()).Distinct().ToList();
         var names = (await identity.FindManyAsync(staff, ct)).ToDictionary(u => u.Id, u => u.FullName);
-        return payments.Select(p => new PaymentDto(p.Id, p.AllocationId, about[p.AllocationId].Subscriber, about[p.AllocationId].Lands, p.Amount, p.PaidOn,
+        return payments.Select(p => new PaymentDto(p.Id, p.AllocationId, about[p.AllocationId].SubscriberId, about[p.AllocationId].Subscriber, about[p.AllocationId].Lands, p.Amount, p.PaidOn,
             p.Method.ToString(), p.Reference, new PayerDto(p.Payer.Name, p.Payer.Phone, p.Payer.Email, p.Payer.Relationship, p.Payer.Bank, p.Payer.AccountName),
             p.ReceivedInto, p.Note, p.EvidenceFileId is not null, p.CreatedAt, names.GetValueOrDefault(p.RecordedByUserId),
             p.VoidedAt, p.VoidedByUserId is { } by ? names.GetValueOrDefault(by) : null, p.VoidReason)).ToList();

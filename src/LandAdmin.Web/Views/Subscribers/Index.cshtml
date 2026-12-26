@@ -1,0 +1,82 @@
+@model SubscribersModel
+@{
+    ViewData["Title"] = "Subscribers";
+    ViewData["Nav"] = "subscribers";
+    ViewData["Allocation"] = Model.Land?.Allocation.Id;
+    var session = ViewData[nameof(ApiSession)] as ApiSession;
+}
+<main class="split">
+    <section class="list">
+        <div class="between"><h1>Subscribers</h1>@if (session.CanSell()) { <a class="link" asp-action="New" asp-route-id="">Add</a> }</div>
+        <form method="get" action="@Url.Action("Index", new { id = "" })" role="search" style="margin: 14px 0 6px"><label class="lab">Search by name, phone or plot<input name="search" type="search" value="@Model.Search" class="inp" /></label></form>
+        @foreach (var s in Model.List)
+        {
+            var state = s.ParcelCount == 0 ? "" : s.Balance <= 0 ? "paid" : s.Overdue > 0 ? "late" : "paying";
+            <a class="rowbtn pad" asp-action="Index" asp-route-id="@s.Id" asp-route-search="@Model.Search" aria-current="@(s.Id == Model.Open?.Subscriber.Id ? "true" : null)"><span><b>@s.Name</b><br /><span class="mute">@(s.ParcelCount == 0 ? "No land yet" : $"{s.ParcelCount} {(s.ParcelCount == 1 ? "piece" : "pieces")}, {Display.Size(s.SquareMetres)}")</span></span>@if (state != "") { <span class="row"><span class="dot @state"></span>@Display.StateText(state)</span> }</a>
+        }
+        @if (Model.List.Count == 0)
+        {
+            <p class="empty">@(Model.Search is null ? "Nobody yet. A subscriber is added when you allot land, or here." : "No subscriber matches that search.")</p>
+        }
+        @if (Model.More)
+        {
+            <p class="mute sm" style="padding-top: 12px">Showing the first @Model.List.Count. Search to find others.</p>
+        }
+    </section>
+    <section class="main stack" style="gap: 24px">
+    @if (Model.Open is { } open)
+    {
+        var s = open.Subscriber;
+        <div class="between"><div><h2 style="font-size: 34px">@s.Name</h2><div class="mute">@(s.FileNumber is { } no ? "File " + no : "Added " + Display.Day(s.AddedAt))</div></div>
+        @if (session.CanSell())
+        {
+            <div class="row"><a class="ghost" asp-action="Edit" asp-route-id="@s.Id">Change details</a><a class="btn" asp-controller="Allocations" asp-action="Allot" asp-route-subscriber="@s.Id" asp-route-id="">Allot land</a></div>
+        }
+        </div>
+        <div class="two">
+            <div><h3>Contact</h3><div class="kv"><span>Phone</span><b>@s.Phone</b></div><div class="kv"><span>Email</span><b>@(s.Email ?? "Not given")</b></div><div class="kv"><span>Address</span><b>@(s.Address ?? "Not given")</b></div>
+                @if (s.ContactPerson is not null)
+                {
+                    <div class="kv"><span>Contact person</span><b>@s.ContactPerson</b></div>
+                }
+                <div class="kv"><span>Next of kin</span><b>@(s.NextOfKinName ?? "Not given")</b></div><div class="kv"><span>Their phone</span><b>@(s.NextOfKinPhone ?? "Not given")</b></div></div>
+            <div class="stack-s"><h3>Land held</h3>
+            @if (Model.Land is { } land)
+            {
+                var held = open.Allocations.Where(x => x.Status != "Cancelled").ToList();
+                if (held.Count > 1)
+                {
+                    <nav class="seg" aria-label="Land held">@foreach (var x in held) { <a asp-action="Index" asp-route-id="@s.Id" asp-route-allocation="@x.Id" asp-route-search="@Model.Search" aria-current="@(x.Id == land.Allocation.Id ? "true" : null)">@Display.Parcels(x), @Display.EstateOf(x)</a> }</nav>
+                }
+                <div class="map" style="flex: none; height: 240px; border-radius: 8px" data-still="land" data-near="1" data-mine="@string.Join(' ', land.Allocation.Parcels.Select(p => p.LandId))" data-label="Map showing @Display.Parcels(land.Allocation)"></div>
+                <script type="application/json" id="land">@Json.Serialize(Model.Map)</script>
+                <div class="between"><span><b>@Display.Parcels(land.Allocation), @Display.EstateOf(land.Allocation)</b><br />@Display.Size(land.Allocation.Parcels.Sum(p => p.SquareMetres)), @(land.Allocation.Status == "Allotted" ? "allotted" : "reserved")</span><a class="ghost" asp-controller="Allocations" asp-action="Show" asp-route-id="@land.Allocation.Id">Open letter</a></div>
+            }
+            else
+            {
+                <p class="mute">None now.</p>
+            }
+            </div>
+        </div>
+        @if (Model.Land is { } l)
+        {
+            var a = l.Allocation;
+            <div><div class="between"><h3>Payments</h3><span><b>@Display.Naira(a.Paid)</b> of @Display.Naira(a.Price)</span></div>
+                <div class="kv"><span>Payment plan</span><b>@Display.Plan(a)</b></div><div class="kv"><span>Next payment</span><b>@Display.Next(a)</b></div>
+                @foreach (var p in l.Payments)
+                {
+                    <a class="rowbtn @(p.VoidedAt is null ? "" : "off")" asp-controller="Payments" asp-action="Index" asp-route-id="@p.Id"><span>@Display.Method(p.Method)@(p.Reference is null ? "" : ", " + p.Reference)<br /><span class="mute">@Display.Day(p.PaidOn), paid by @p.Payer.Name</span></span><b>@Display.Naira(p.Amount)</b></a>
+                }
+                @if (a.Balance > 0 && session.CanSell())
+                {
+                    <a class="btn" style="margin-top: 14px" asp-controller="Payments" asp-action="New" asp-route-allocation="@a.Id" asp-route-id="">Record payment</a>
+                }
+            </div>
+        }
+        @if (open.Allocations.Where(x => x.Status == "Cancelled").ToList() is { Count: > 0 } ended)
+        {
+            <div><h3>Cancelled before</h3>@foreach (var x in ended) { <a class="rowbtn" asp-controller="Allocations" asp-action="Show" asp-route-id="@x.Id"><span>@Display.Parcels(x), @Display.EstateOf(x)<br /><span class="mute">@x.Remarks</span></span><span>@Display.Day(x.CancelledAt!.Value)</span></a> }</div>
+        }
+    }
+    </section>
+</main>

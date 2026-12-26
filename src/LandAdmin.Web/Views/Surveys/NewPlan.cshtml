@@ -1,0 +1,24 @@
+@model ImportPlanModel
+@{
+    ViewData["Title"] = "Digitise a paper plan";
+    ViewData["Nav"] = "surveys";
+    var f = Model.Form;
+}
+<main class="page narrow">
+    <div><h1>Digitise a paper plan</h1><p class="mute" style="margin-top: 6px">Use a flat scan if you can. A photo works if the whole sheet is in view and not folded.</p></div>
+    <form asp-action="NewPlan" asp-route-id="" method="post" enctype="multipart/form-data" class="stack" style="max-width: 560px">
+        <label class="lab">Scan or photo (JPEG, PNG or PDF, up to 15 MB)<input name="Scan" type="file" accept="image/jpeg,image/png,application/pdf" required /></label>
+        <label class="lab">Which land is it?<select name="Land" class="inp" id="which"><option value="">Land that is not in the app yet</option>@foreach (var l in Model.Lands) { <option value="@l.Id" selected="@(l.Id == f.Land)">@Display.NameOf(l), @l.Reference</option> }</select></label>
+        <div class="grid2" id="fresh"><label class="lab">Its name<input name="NewName" value="@f.NewName" class="inp" maxlength="200" /></label><label class="lab"><span>Short reference <span class="hint">such as PC</span></span><input name="NewReference" value="@f.NewReference" class="inp" maxlength="40" /></label></div>
+        @if (Model.Error is not null)
+        {
+            <p class="err" role="alert">@Model.Error</p>
+        }
+        <div class="row"><button type="submit" class="btn">Upload and continue</button><a class="ghost" asp-action="Index">Cancel</a></div>
+    </form>
+</main>
+@section Scripts {
+<script>
+    (function () { const which = document.getElementById('which'), draw = () => { document.getElementById('fresh').hidden = !!which.value; }; which.addEventListener('change', draw); draw(); })();
+</script>
+}

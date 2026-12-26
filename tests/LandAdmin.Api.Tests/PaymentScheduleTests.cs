@@ -80,10 +80,12 @@ public sealed class LayoutPlannerTests
             var piece = LayoutPlanner.Cut(LayoutPlanner.LargestOpen(land, taken)!, acres * LandArea.SquareMetresPerAcre)!;
             Assert.Equal(acres * LandArea.SquareMetresPerAcre, Area(piece), 0.5);
             Assert.All(taken, t => Assert.True(Shape(t).Intersection(Shape(piece)).Area < 0.5));
-            taken.Add(piece);
+            taken.Add(piece.Select(p => new PlanePoint(Math.Round(p.East, 4), Math.Round(p.North, 4))).ToList()); // as it is stored
         }
+        // Each starts where the last one ends, with no sliver reaching back over it.
+        Assert.All(taken.Zip(taken.Skip(1)), t => Assert.Equal(t.First.Max(p => p.East), t.Second.Min(p => p.East), 0.01));
         var rest = LayoutPlanner.LargestOpen(land, taken)!;
-        Assert.Equal(Area(land) - taken.Sum(Area), rest.Area, 1);
+        Assert.Equal(Area(land) - taken.Sum(Area), rest.Area, 5.0); // a millimetre along kilometres of edge
         Assert.Equal(rest.Area, Area(LayoutPlanner.Cut(rest, rest.Area)!), 0.5);
         Assert.Null(LayoutPlanner.Cut(rest, rest.Area * 1.01));
     }

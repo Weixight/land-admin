@@ -1,0 +1,30 @@
+@model EstateCard
+@{
+    var land = Model.Detail.Land;
+    var size = ViewData["Standard"] as PlotSizeDto;
+    ViewData["Title"] = "Divide " + Display.NameOf(land);
+    ViewData["Nav"] = "estates";
+    ViewData["Estate"] = land.Id;
+}
+<main class="split">
+    <section class="stage"><div class="map" id="map" data-label="Layout of @Display.NameOf(land)"></div></section>
+    <aside class="side">
+        <div><h1>Divide @Display.NameOf(land)</h1><p style="margin-top: 8px">Set the plot and road sizes. The layout is drawn again as you change them@(Model.Detail.Allotments.Count > 0 ? ", around what is already set out" : "").</p></div>
+        <form asp-action="Divide" asp-route-id="@land.Id" method="post" class="stack" id="layout" data-preview="@Url.Action("PreviewDivide", new { id = land.Id })">
+            @foreach (var (name, text, value, step, min, max) in new[] { ("PlotWidthFeet", "Plot width", size?.WidthFeet ?? 60, 5, 10, 2000), ("PlotDepthFeet", "Plot depth", size?.DepthFeet ?? 120, 5, 10, 2000), ("RoadFeet", "Road width", 30d, 5, 0, 300) })
+            {
+                <div class="between"><label class="b" for="@name">@text (ft)</label><span class="row" style="gap: 8px"><button type="button" class="step" data-by="-@step" aria-label="Reduce @text.ToLowerInvariant()">−</button><input id="@name" name="@name" class="inp" style="width: 92px; text-align: center; font-weight: 700" type="number" step="any" min="@min" max="@max" value="@FormattableString.Invariant($"{value:0.##}")" required /><button type="button" class="step" data-by="@step" aria-label="Increase @text.ToLowerInvariant()">+</button></span></div>
+            }
+            <label class="lab">Used for<select name="Use" class="inp"><option value="Residential">Homes</option><option value="Commercial">Shops and offices</option><option value="Industrial">Industry</option><option value="Mixed">Mixed use</option><option value="Farmland">Farming</option></select></label>
+            <div class="box" role="status"><div style="font-size: 44px; font-weight: 700; line-height: 1" id="count">…</div>
+                <div style="margin-top: 10px"><div class="kv"><span>Each plot</span><b id="each"></b></div><div class="kv"><span>Land in new plots</span><b id="used"></b></div><div class="kv"><span>Roads and open space</span><b id="rest"></b></div></div></div>
+            <p class="err" role="alert" id="error" hidden></p>
+            <p class="mute sm">This is a planning layout. A licensed surveyor must approve it before the corners are pegged on site.</p>
+            <button type="submit" class="btn" id="save" disabled>Save layout and open plots for sale</button>
+        </form>
+    </aside>
+</main>
+<script type="application/json" id="land">@Json.Serialize(Model.Map)</script>
+@section Scripts {
+<script src="~/js/divide.js" asp-append-version="true"></script>
+}

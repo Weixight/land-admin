@@ -26,6 +26,8 @@ public sealed class BoundaryChecks(IApplicationDbContext db, Boundaries boundari
     /// <inheritdoc cref="IsSimple(IReadOnlyList{GeoPoint})"/>
     public static bool IsSimple(IReadOnlyList<PlanePoint> corners) => Boundaries.ToPolygon(corners).IsValid;
 
+    private static string Called(string? name, string reference) => string.IsNullOrWhiteSpace(name) ? reference : $"{name} ({reference})";
+
     public async Task<IReadOnlyList<string>> ConflictsAsync(BoundarySurvey survey, LandUnit land, CancellationToken ct)
     {
         var plane = new LocalPlane(survey.Points.Select(p => p.Position).ToList());
@@ -40,11 +42,11 @@ public sealed class BoundaryChecks(IApplicationDbContext db, Boundaries boundari
                 && s.SouthLatitude <= survey.NorthLatitude && s.NorthLatitude >= survey.SouthLatitude
                 && s.WestLongitude <= survey.EastLongitude && s.EastLongitude >= survey.WestLongitude
             orderby l.Reference
-            select new { l.Reference, Survey = s }).ToListAsync(ct);
+            select new { l.Reference, l.Name, Survey = s }).ToListAsync(ct);
         foreach (var n in neighbours)
         {
             var overlap = subject.Intersection(ToPolygon(plane, n.Survey));
-            if (IsWide(overlap)) conflicts.Add($"Overlaps {n.Reference} by {overlap.Area:#,0.0} m².");
+            if (IsWide(overlap)) conflicts.Add($"Overlaps {Called(n.Name, n.Reference)} by {overlap.Area:#,0.0} m².");
         }
 
         if (land.ParentId is { } parentId)
@@ -53,11 +55,11 @@ public sealed class BoundaryChecks(IApplicationDbContext db, Boundaries boundari
                 from l in db.LandUnits.AsNoTracking()
                 join s in db.BoundarySurveys.AsNoTracking() on l.SignedSurveyId equals s.Id
                 where l.Id == parentId
-                select new { l.Reference, Survey = s }).FirstOrDefaultAsync(ct);
+                select new { l.Reference, l.Name, Survey = s }).FirstOrDefaultAsync(ct);
             if (parent is not null)
             {
                 var outside = subject.Difference(ToPolygon(plane, parent.Survey));
-                if (IsWide(outside)) conflicts.Add($"Goes outside {parent.Reference} by {outside.Area:#,0.0} m².");
+                if (IsWide(outside)) conflicts.Add($"Goes outside {Called(parent.Name, parent.Reference)} by {outside.Area:#,0.0} m².");
             }
         }
         else
@@ -67,11 +69,11 @@ public sealed class BoundaryChecks(IApplicationDbContext db, Boundaries boundari
                 join s in db.BoundarySurveys.AsNoTracking() on l.SignedSurveyId equals s.Id
                 where l.ParentId == land.Id
                 orderby l.Reference
-                select new { l.Reference, Survey = s }).ToListAsync(ct);
+                select new { l.Reference, l.Name, Survey = s }).ToListAsync(ct);
             foreach (var a in allotments)
             {
                 var outside = ToPolygon(plane, a.Survey).Difference(subject);
-                if (IsWide(outside)) conflicts.Add($"Leaves {outside.Area:#,0.0} m² of allotment {a.Reference} outside.");
+                if (IsWide(outside)) conflicts.Add($"Leaves {outside.Area:#,0.0} m² of allotment {Called(a.Name, a.Reference)} outside.");
             }
         }
         return conflicts;
@@ -93,18 +95,18 @@ public sealed class BoundaryChecks(IApplicationDbContext db, Boundaries boundari
             foreach (var other in await boundaries.OnGridAsync(db.LandUnits.Where(l => l.Id != land.Id && l.ParentId == land.ParentId), grid, false, false, ct))
             {
                 var overlap = subject.Intersection(Boundaries.ToPolygon(other.Corners));
-                if (IsWide(overlap, PlanToleranceMetres)) conflicts.Add($"Overlaps {other.Land.Reference} by {overlap.Area:#,0.0} m².");
+                if (IsWide(overlap, PlanToleranceMetres)) conflicts.Add($"Overlaps {Called(other.Land.Name, other.Land.Reference)} by {overlap.Area:#,0.0} m².");
             }
             foreach (var parent in await boundaries.OnGridAsync(db.LandUnits.Where(l => l.Id == land.ParentId), grid, false, false, ct))
             {
                 var outside = subject.Difference(Boundaries.ToPolygon(parent.Corners));
-                if (IsWide(outside, PlanToleranceMetres)) conflicts.Add($"Goes outside {parent.Land.Reference} by {outside.Area:#,0.0} m².");
+                if (IsWide(outside, PlanToleranceMetres)) conflicts.Add($"Goes outside {Called(parent.Land.Name, parent.Land.Reference)} by {outside.Area:#,0.0} m².");
             }
         }
         foreach (var piece in await boundaries.OnGridAsync(db.LandUnits.Where(l => l.ParentId == land.Id), grid, true, false, ct))
         {
             var outside = Boundaries.ToPolygon(piece.Corners).Difference(subject);
-            if (IsWide(outside, PlanToleranceMetres)) conflicts.Add($"Leaves {outside.Area:#,0.0} m² of allotment {piece.Land.Reference} outside.");
+            if (IsWide(outside, PlanToleranceMetres)) conflicts.Add($"Leaves {outside.Area:#,0.0} m² of allotment {Called(piece.Land.Name, piece.Land.Reference)} outside.");
         }
         return conflicts.Count <= MostConflicts ? conflicts : [.. conflicts.Take(MostConflicts), $"And {conflicts.Count - MostConflicts:#,0} more like this."];
     }

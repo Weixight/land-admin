@@ -180,7 +180,7 @@ public sealed class EstateMapTests(ApiFactory api)
         owner.InTenant(DemoData.GreenfieldSlug);
         Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync("/api/tenant/my-land")).StatusCode);
 
-        (await owner.PostAsJsonAsync("/api/auth/phone/verify", new VerifyPhoneRequest(api.Sms.LastCodeFor(auth.User.PhoneNumber)))).EnsureSuccessStatusCode();
+        (await owner.PostAsJsonAsync("/api/auth/phone/verify", new VerifyPhoneRequest(api.Sms.LastCodeFor(auth.User.PhoneNumber!)))).EnsureSuccessStatusCode();
         Assert.Equal(DemoData.GreenfieldSlug, Assert.Single((await owner.GetFromJsonAsync<List<TenantDto>>("/api/me/estates"))!).Slug);
         var response = await owner.GetAsync("/api/tenant/my-land");
         Assert.DoesNotContain("staff only", await response.Content.ReadAsStringAsync());

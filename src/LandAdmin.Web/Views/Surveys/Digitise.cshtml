@@ -1,0 +1,75 @@
+@model PlanDto
+@{
+    var land = (LandDto)ViewData["Land"]!;
+    var session = ViewData[nameof(ApiSession)] as ApiSession;
+    ViewData["Title"] = "Digitise " + Display.NameOf(land);
+    ViewData["Nav"] = "surveys";
+    var pdf = Model.File.ContentType == "application/pdf";
+    var file = Url.Action("PlanFile", new { id = Model.Id });
+    (string, string)[] grids = [("Wgs84Utm31", "WGS 84, UTM zone 31 (west)"), ("Wgs84Utm32", "WGS 84, UTM zone 32 (middle)"), ("Wgs84Utm33", "WGS 84, UTM zone 33 (east)"),
+        ("MinnaUtm31", "Minna, UTM zone 31"), ("MinnaUtm32", "Minna, UTM zone 32"), ("MinnaUtm33", "Minna, UTM zone 33"),
+        ("MinnaWestBelt", "Minna, west belt"), ("MinnaMidBelt", "Minna, mid belt"), ("MinnaEastBelt", "Minna, east belt"), ("Local", "None, or its own local figures")];
+}
+<main class="split" id="plan" data-preview="@Url.Action("PreviewPlan", new { id = Model.Id })" data-save="@Url.Action("SavePlan", new { id = Model.Id })">
+    <section class="stage"><div class="scan">
+        @if (pdf)
+        {
+            <object data="@file" type="application/pdf" aria-label="The paper plan"><p style="padding: 24px">This browser can’t show PDFs here. <a href="@file" target="_blank" rel="noopener">Open the plan</a></p></object>
+        }
+        else
+        {
+            <svg id="scan" role="img" aria-label="The paper plan with the boundary drawn on it" data-href="@file"></svg>
+            <div class="map-tools"><button type="button" class="step" id="in" aria-label="Zoom in">+</button><button type="button" class="step" id="out" aria-label="Zoom out">−</button></div>
+        }
+    </div></section>
+    <aside class="side wide">
+        <div class="stack"><h1>Digitise @Display.NameOf(land)</h1><div class="steps" id="steps" style="grid-template-columns: repeat(3, minmax(0, 1fr))"><button type="button" data-step="1">Position</button><button type="button" data-step="2">Corners</button><button type="button" data-step="3">Save</button></div></div>
+        @Html.AntiForgeryToken()
+        <section class="stack" data-page="1">
+            <label class="lab"><span>Coordinates on the plan <span class="hint">usually named near the title</span></span><select id="grid" class="inp">@foreach (var (v, t) in grids) { <option value="@v">@t</option> }</select></label>
+            <p class="warn" id="minna">Boundaries on Minna coordinates keep their exact shape and size, but the app can’t place them on a GPS position until the corners are measured on site.</p>
+            @if (!pdf)
+            {
+                <div class="stack" data-for="trace">
+                    <div class="seg even" role="group" aria-label="What can you read on the plan?" id="known"><button type="button" data-known="coords">Two corners’ coordinates</button><button type="button" data-known="length">Only a side’s length</button></div>
+                    <p id="known-help"></p>
+                    <div class="grid2" data-known-page="coords"><label class="lab">Corner 1 easting<input class="inp" id="e1" inputmode="decimal" /></label><label class="lab">Corner 1 northing<input class="inp" id="n1" inputmode="decimal" /></label><label class="lab">Corner 2 easting<input class="inp" id="e2" inputmode="decimal" /></label><label class="lab">Corner 2 northing<input class="inp" id="n2" inputmode="decimal" /></label></div>
+                    <div class="grid2" data-known-page="length"><label class="lab">Length from 1 to 2 (m)<input class="inp" id="kd" inputmode="decimal" /></label><label class="lab"><span>Bearing <span class="hint">if written</span></span><input class="inp" id="kb" placeholder="45°30'" /></label></div>
+                </div>
+            }
+            <label class="lab"><span>Lengths on the plan are in</span><select id="unit" class="inp"><option value="Metre">Metres</option><option value="Foot">Feet</option></select></label>
+        </section>
+        <section class="stack" data-page="2">
+            <div class="seg even" role="group" aria-label="How to enter the corners" id="ways">@if (!pdf) { <button type="button" data-way="Traced">Trace the plan</button> }<button type="button" data-way="BearingsAndDistances">Type bearings</button><button type="button" data-way="Coordinates">Type coordinates</button></div>
+            <div data-way-page="Traced" class="stack"><p>Drag each numbered corner onto its beacon. Select a small white dot to add a corner.</p><div class="tablewrap"><table class="lines"><thead><tr><th>Line</th><th>Bearing</th><th>Length</th><th></th></tr></thead><tbody id="traced"></tbody></table></div></div>
+            <div data-way-page="BearingsAndDistances" class="stack"><p>Copy each line from the plan, all the way back to the first corner.</p>
+                <div class="grid2" id="start"><label class="lab">First corner easting<input class="inp" id="se" inputmode="decimal" /></label><label class="lab">First corner northing<input class="inp" id="sn" inputmode="decimal" /></label></div>
+                <div class="tablewrap"><table class="lines"><thead><tr><th style="width: 26%">From beacon</th><th>Bearing</th><th>Length</th><th></th></tr></thead><tbody id="legs"></tbody></table></div><button type="button" class="ghost" data-add="legs" style="align-self: flex-start">Add a line</button></div>
+            <div data-way-page="Coordinates" class="stack"><p>Copy each corner in order around the land.</p>
+                <div class="tablewrap"><table class="lines"><thead><tr><th style="width: 26%">Beacon</th><th>Easting</th><th>Northing</th><th></th></tr></thead><tbody id="corners"></tbody></table></div><button type="button" class="ghost" data-add="corners" style="align-self: flex-start">Add a corner</button></div>
+            <div class="box stack-s" role="status">
+                <div class="between"><span>Digital area</span><b style="font-size: 22px" id="area">…</b></div>
+                <div class="between" style="flex-wrap: nowrap"><label for="stated">Area written on the plan</label><span class="row" style="flex-wrap: nowrap"><input id="stated" class="inp" style="width: 110px; text-align: right" inputmode="decimal" value="@(Model.StatedSquareMetres is { } st ? FormattableString.Invariant($"{st:0.##}") : "")" /><select id="stated-unit" class="inp" aria-label="Unit" style="width: 104px"><option value="SquareMetre">m²</option><option value="Hectare">hectares</option><option value="Acre">acres</option></select></span></div>
+                <div class="between" id="gap-row"><span>Gap where the last line should meet the first corner</span><b id="gap"></b></div>
+                <div class="b" id="verdict"></div>
+                <div class="map" id="shape" style="flex: none; height: 200px; border-radius: 6px" data-label="The boundary these figures make" hidden></div>
+            </div>
+            <div class="warn" id="warnings" hidden></div>
+        </section>
+        <section class="stack" data-page="3">
+            <label class="lab">Plan number<input id="number" class="inp" value="@Model.PlanNumber" maxlength="60" /></label>
+            <label class="lab">Surveyor named on the plan<input id="surveyor" class="inp" value="@Model.SurveyorName" maxlength="200" /></label>
+            <label class="lab">Date of the survey<input id="surveyed" class="inp" type="date" value="@Model.SurveyedOn?.ToString("yyyy-MM-dd")" /></label>
+            <div><div class="kv"><span>Land</span><b>@Display.NameOf(land)</b></div><div class="kv"><span>Area</span><b id="three"></b></div><div class="kv"><span>Original</span><b>@Model.File.Name</b></div></div>
+            <p>The scan is kept with the record. It stays marked “From paper plan” until a licensed surveyor confirms the corners on site.</p>
+        </section>
+        <div class="problem" id="problem" role="alert" hidden></div>
+        <div class="row"><button type="button" class="ghost" id="back">Back</button><button type="button" class="btn grow" id="next">Next</button></div>
+        <button type="button" class="link" id="draft">Save as a draft and finish later</button>
+        <form asp-action="Remove" asp-route-id="@Model.Id" method="post"><button type="submit" class="link danger">Remove this plan</button></form>
+    </aside>
+</main>
+<script type="application/json" id="entry">@Json.Serialize(new { entry = Model.Entry, canAdopt = session.CanAdopt(), pdf })</script>
+@section Scripts {
+<script src="~/js/digitise.js" asp-append-version="true"></script>
+}

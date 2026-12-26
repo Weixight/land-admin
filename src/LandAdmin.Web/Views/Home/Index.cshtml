@@ -1,186 +1,83 @@
-@model HomeViewModel
+@model EstatesModel
 @{
-    ViewData["Title"] = "Dashboard";
-    ViewData["Nav"] = "home";
-    var now = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)); // West Africa Time
-    var current = Model.Current;
+    ViewData["Title"] = "Your land";
+    ViewData["Nav"] = "estates";
+    var session = ViewData[nameof(ApiSession)] as ApiSession;
+    var n = 0;
 }
-
-<div class="page-head">
-    <div>
-        <h1>Welcome, @Display.FirstName(Model.User.FullName)</h1>
-        <p>@Display.Greeting(now). Here is what is happening in your workspaces.</p>
-    </div>
-    @if (Model.OtherTenants.Count > 0)
-    {
-        <a class="btn btn-outline-brand" href="#join"><i class="bi bi-plus-lg me-1"></i>Join a ministry or estate</a>
-    }
-</div>
-
-@if (Model.User.PhoneNumber is not null && !Model.User.PhoneConfirmed)
-{
-    <div class="card callout mb-4">
-        <div class="card-body d-flex flex-wrap align-items-center gap-3">
-            <span class="stat-icon"><i class="bi bi-phone-vibrate"></i></span>
-            <div class="flex-grow-1">
-                <div class="fw-semibold">Confirm your phone number</div>
-                <div class="small muted">Payment receipts and allocation alerts go to @Model.User.PhoneNumber.</div>
-            </div>
-            <a class="btn btn-gold" asp-controller="Account" asp-action="VerifyPhone">Confirm now</a>
-        </div>
-    </div>
-}
-
-@if (current is not null)
-{
-    <div class="card hero-card mb-4">
-        <div class="card-body">
-            <div class="d-flex flex-wrap align-items-center gap-3">
-                <partial name="_Seal" model="current.Tenant" view-data='new ViewDataDictionary(ViewData) { ["SealSize"] = "lg" }' />
-                <div class="flex-grow-1 min-w-0">
-                    <div class="small-caps" style="color: rgba(255,255,255,.7)">Workspace · @Display.Kind(current.Tenant)</div>
-                    <h2>@current.Tenant.Name</h2>
-                    <div class="hero-sub">@current.Tenant.Branding.Tagline</div>
-                </div>
-            </div>
-            <div class="d-flex flex-wrap gap-2 mt-3">
-                @foreach (var r in current.Roles)
-                {
-                    <span class="badge-role"><i class="bi @RoleLabels.Icon(r)"></i>@RoleLabels.For(r)</span>
-                }
-            </div>
-        </div>
-    </div>
-}
-
-<div class="row g-3 mb-4">
-    <div class="col-6 col-xl-3">
-        <div class="card h-100"><div class="card-body stat">
-            <span class="stat-icon"><i class="bi bi-grid"></i></span>
-            <div><div class="stat-value">@Model.Workspaces.Count</div><div class="stat-label">Workspace@(Model.Workspaces.Count == 1 ? "" : "s") you belong to</div></div>
-        </div></div>
-    </div>
-    <div class="col-6 col-xl-3">
-        <div class="card h-100"><div class="card-body stat">
-            <span class="stat-icon gold"><i class="bi bi-person-badge"></i></span>
-            <div><div class="stat-value">@(current?.Roles.Count ?? 0)</div><div class="stat-label">Your roles here</div></div>
-        </div></div>
-    </div>
-    <div class="col-6 col-xl-3">
-        <div class="card h-100"><div class="card-body stat">
-            <span class="stat-icon ink"><i class="bi bi-people"></i></span>
-            <div>
-                <div class="stat-value">@(Model.MemberCount?.ToString() ?? "–")</div>
-                <div class="stat-label">@(Model.MemberCount is null ? "Team size (administrators)" : "People in this workspace")</div>
-            </div>
-        </div></div>
-    </div>
-    <div class="col-6 col-xl-3">
-        <div class="card h-100"><div class="card-body stat">
-            <span class="stat-icon @(Model.User.PhoneConfirmed ? "" : "gold")"><i class="bi @(Model.User.PhoneConfirmed ? "bi-shield-check" : "bi-shield-exclamation")"></i></span>
-            <div><div class="stat-value" style="font-size:1.15rem">@(Model.User.PhoneConfirmed ? "Verified" : "Pending")</div><div class="stat-label">Phone confirmation · KYC @Display.Kyc(Model.User.KycStatus)</div></div>
-        </div></div>
-    </div>
-</div>
-
-<div class="row g-4">
-    <div class="@(Model.RecentActivity is null ? "col-12" : "col-xl-7")">
-        <div class="card h-100">
-            <div class="card-header d-flex align-items-center justify-content-between">
-                <h2 class="card-title">Land services</h2>
-                <span class="badge-soon">Coming next</span>
-            </div>
-            <div class="card-body">
-                <div class="row g-3">
-                    @foreach (var (icon, title, text) in new[]
-                    {
-                        ("bi-journal-text", "Land records", "Search parcels, titles and owner history."),
-                        ("bi-map", "Maps and plots", "See boundaries and plot status on a map."),
-                        ("bi-file-earmark-check", "Applications", "Apply for a C of O and track each stage."),
-                        ("bi-credit-card", "Payments", "Pay fees and instalments, get SMS receipts."),
-                        ("bi-crosshair", "GPS survey", "Capture beacons by phone GPS or RTK."),
-                        ("bi-qr-code-scan", "Verify a title", "Check a certificate by its QR code."),
-                    })
-                    {
-                        <div class="col-md-6 @(Model.RecentActivity is null ? "col-xl-4" : "")">
-                            <div class="module">
-                                <i class="bi @icon"></i>
-                                <div><div class="module-title">@title</div><div class="module-text">@text</div></div>
-                            </div>
-                        </div>
-                    }
-                </div>
-            </div>
-        </div>
-    </div>
-
-    @if (Model.RecentActivity is { } activity)
-    {
-        <div class="col-xl-5">
-            <div class="card h-100">
-                <div class="card-header d-flex align-items-center justify-content-between">
-                    <h2 class="card-title">Recent activity</h2>
-                    <a class="small fw-500" asp-controller="Activity" asp-action="Index">View all</a>
-                </div>
-                @if (activity.Count == 0)
-                {
-                    <div class="empty"><i class="bi bi-clock-history"></i>Nothing has happened here yet.</div>
-                }
-                else
-                {
-                    <ul class="activity">
-                        @foreach (var e in activity)
-                        {
-                            <li>
-                                <span class="dot"><i class="bi @Display.ActionIcon(e)"></i></span>
-                                <div class="min-w-0">
-                                    <div class="what"><strong>@(e.ActorName ?? "System")</strong> @Display.Describe(e)</div>
-                                    <div class="when">@Display.Ago(e.CreatedAt, DateTimeOffset.UtcNow)</div>
-                                </div>
-                            </li>
-                        }
-                    </ul>
-                }
-            </div>
-        </div>
-    }
-</div>
-
-@if (Model.Workspaces.Count == 0)
-{
-    <div class="card mt-4"><div class="card-body empty">
-        <i class="bi bi-compass"></i>
-        <div class="fw-semibold text-body mb-1">You have not joined a ministry or estate yet</div>
-        Join one below to search its land, apply and pay, or buy a plot.
-    </div></div>
-}
-
-@if (Model.OtherTenants.Count > 0)
-{
-    <div class="d-flex align-items-end justify-content-between mt-5 mb-3" id="join">
-        <div>
-            <h2 class="h5 mb-1">Join a ministry or estate</h2>
-            <p class="muted mb-0 small">You join as a citizen or buyer. Staff roles are given by each workspace's administrator.</p>
-        </div>
-    </div>
-    <div class="row g-3">
-        @foreach (var t in Model.OtherTenants)
+<main class="page">
+    <div class="between" style="align-items: flex-end">
+        <div><h1>Your land</h1><p class="mute" style="margin-top: 6px">@Display.Day(Display.Today)</p></div>
+        @if (Model.Summary is { } s)
         {
-            <div class="col-md-6 col-xl-4">
-                <div class="card tenant-card h-100">
-                    <div class="card-body d-flex align-items-center gap-3">
-                        <partial name="_Seal" model="t" />
-                        <div class="flex-grow-1 min-w-0">
-                            <div class="fw-semibold text-truncate">@t.Name</div>
-                            <div class="small muted text-truncate">@Display.Kind(t) · @t.Branding.Tagline</div>
-                        </div>
-                        <form asp-action="Join" method="post" class="m-0">
-                            <input type="hidden" name="slug" value="@t.Slug" />
-                            <button type="submit" class="btn btn-sm btn-outline-brand">Join</button>
-                        </form>
-                    </div>
-                </div>
+            <div class="sums">
+                <div><b>@Display.Short(s.Paid)</b><span class="sm mute">received</span></div>
+                <div><b>@Display.Short(s.Balance)</b><span class="sm mute">still to be paid</span></div>
+                <div><b>@Display.Short(s.Overdue)</b><span class="sm mute">overdue now</span></div>
             </div>
         }
     </div>
-}
+    <div class="cards">
+        @foreach (var e in Model.Estates)
+        {
+            var land = e.Detail.Land;
+            var plots = e.Detail.Allotments;
+            var id = "map" + n++;
+            var size = Display.SizeOf(land);
+            var free = plots.Where(p => p.Availability == "Available").ToList();
+            double Share(params string[] states) => plots.Count == 0 ? 0 : 100 * plots.Where(p => states.Contains(Display.State(p))).Sum(Display.SizeOf) / plots.Sum(Display.SizeOf);
+            <a class="card" asp-controller="Estates" asp-action="Map" asp-route-id="@land.Id">
+                <div class="map" style="flex: none" data-still="@id" data-label="Map of @Display.NameOf(land)"></div>
+                <script type="application/json" id="@id">@Json.Serialize(e.Map)</script>
+                <div class="card-text">
+                    <div class="between"><h2>@Display.NameOf(land)</h2><span class="sm mute">@land.Reference</span></div>
+                    <div class="meter" aria-hidden="true"><i style="width: @(FormattableString.Invariant($"{Share("paid", "held"):0.#}"))%"></i><i style="width: @(FormattableString.Invariant($"{Share("paying", "late"):0.#}"))%"></i></div>
+                    <div>
+                        @(size > 0 ? Display.Size(size) + ". " : "")
+                        @if (plots.Count > 0)
+                        {
+                            <text>@plots.Count @(plots.Count == 1 ? "piece" : "pieces"), @free.Count still available.</text>
+                        }
+                        else if (e.Map.Boundary.Count > 0)
+                        {
+                            <text>Not yet divided into plots.</text>
+                        }
+                        else
+                        {
+                            <text>No digital boundary yet.</text>
+                        }
+                    </div>
+                </div>
+            </a>
+        }
+        @if (session.CanMeasure())
+        {
+            <a class="card new" asp-controller="Estates" asp-action="New">@(Model.Estates.Count == 0 ? "Add your first land" : "Add another land")</a>
+        }
+    </div>
+    @if (Model.Summary is { } sales)
+    {
+        <div class="two">
+            <section><h2 class="listhead">Overdue</h2>
+                @foreach (var a in sales.MostOverdue)
+                {
+                    <a class="rowbtn" asp-controller="Estates" asp-action="Map" asp-route-id="@a.Parcels[0].EstateId" asp-route-plot="@a.Parcels[0].LandId"><span><b>@a.SubscriberName</b><br />@Display.Parcels(a), @Display.EstateOf(a)</span><b>@Display.Naira(a.Overdue)</b></a>
+                }
+                @if (sales.MostOverdue.Count == 0)
+                {
+                    <p class="empty">Nobody is behind on their payments.</p>
+                }
+            </section>
+            <section><h2 class="listhead">Latest payments</h2>
+                @foreach (var p in Model.Latest)
+                {
+                    <a class="rowbtn @(p.VoidedAt is null ? "" : "off")" asp-controller="Payments" asp-action="Index" asp-route-id="@p.Id"><span><b>@p.Payer.Name</b><br />@Display.Method(p.Method), @Display.Day(p.PaidOn), for @p.LandReferences[0]@(p.LandReferences.Count > 1 ? $" and {p.LandReferences.Count - 1} more" : "")</span><b>@Display.Naira(p.Amount)</b></a>
+                }
+                @if (Model.Latest.Count == 0)
+                {
+                    <p class="empty">No payments recorded yet.</p>
+                }
+            </section>
+        </div>
+    }
+</main>

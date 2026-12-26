@@ -201,7 +201,7 @@ public sealed class LandRegister(IApplicationDbContext db, ITenantContext tenant
             r.Land.AllottedSquareMetres, r.Surveyed, r.Land.SignedSurveyId, r.Allotments,
             r.Land.Use?.ToString(), r.Land.Block, r.Land.StatedSquareMetres, r.Plan, r.Land.AdoptedPlanId,
             r.Land.Kind == LandKind.WholeLand ? null : AvailabilityOf(r.Land.Use, r.Holder?.Status), r.Land.AllocationId, r.Holder?.Name,
-            seesMoney && r.Holder is { } h ? new PaymentSchedule(h.Price, h.FirstPayment, h.Months, h.AgreedOn).Standing(h.Paid, today).ToString() : null)).ToList();
+            seesMoney && r.Holder is { } h ? new PaymentSchedule(h.Price, h.FirstPayment, h.Months, h.AgreedOn).Standing(h.Paid, today).ToString() : null, EstateMaps.LabelOf(r.Land))).ToList();
     }
 
     private static string AvailabilityOf(LandUse? use, AllocationStatus? held) =>

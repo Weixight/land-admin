@@ -89,6 +89,6 @@ public sealed class Subscribers(IApplicationDbContext db, ITenantContext tenant,
         return people.Select(s => new SubscriberDto(s.Id, s.Kind.ToString(), s.Name, s.Phone, s.Email, s.Address, s.ContactPerson,
             s.NextOfKinName, s.NextOfKinPhone, s.FileNumber, s.CreatedAt,
             held[s.Id].Sum(a => a.Parcels.Count), held[s.Id].Sum(a => a.Parcels.Sum(p => p.SquareMetres)),
-            held[s.Id].Sum(a => a.Price), held[s.Id].Sum(a => a.Paid), held[s.Id].Sum(a => a.Balance))).ToList();
+            held[s.Id].Sum(a => a.Price), held[s.Id].Sum(a => a.Paid), held[s.Id].Sum(a => a.Balance), held[s.Id].Sum(a => a.Overdue))).ToList();
     }
 }

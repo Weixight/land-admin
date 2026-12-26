@@ -175,7 +175,7 @@ public sealed class Allocations(
         var landIds = rows.SelectMany(r => r.Allocation.Parcels).Select(p => p.LandUnitId).Distinct().ToList();
         var lands = (await register.ToDtosAsync(db.LandUnits.Where(l => landIds.Contains(l.Id)), ct)).ToDictionary(l => l.Id);
         var estateIds = lands.Values.Select(l => l.ParentId).Distinct().ToList();
-        var estates = await db.LandUnits.Where(l => estateIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.Reference, ct);
+        var estates = await db.LandUnits.Where(l => estateIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => new { l.Id, l.Reference, l.Name }, ct);
 
         var today = clock.Today();
         return rows.Select(r =>
@@ -184,9 +184,10 @@ public sealed class Allocations(
             var cancelled = a.Status == AllocationStatus.Cancelled;
             var next = cancelled ? null : a.Schedule.Next(r.Paid);
             return new AllocationDto(a.Id, a.FileNumber, a.Status.ToString(), a.SubscriberId, r.Subscriber.Name, r.Subscriber.Phone,
-                a.Parcels.Select(p => (Parcel: p, Land: lands[p.LandUnitId])).OrderBy(x => x.Land.Reference).Select(x => new AllocatedParcelDto(
-                    x.Land.Id, x.Land.Reference, x.Land.Name, x.Land.Block, x.Land.Use, estates[x.Land.ParentId!.Value],
-                    x.Land.AllottedSize, LandRegister.SizeOf(x.Land), x.Parcel.Price)).ToList(),
+                a.Parcels.Select(p => (Parcel: p, Land: lands[p.LandUnitId])).Select(x => (x.Parcel, x.Land, Estate: estates[x.Land.ParentId!.Value]))
+                    .OrderBy(x => x.Land.Reference).Select(x => new AllocatedParcelDto(
+                        x.Land.Id, x.Land.Reference, x.Land.Name, x.Land.Block, x.Land.Use, x.Estate.Reference, x.Land.AllottedSize, LandRegister.SizeOf(x.Land), x.Parcel.Price,
+                        x.Land.Label, x.Estate.Id, x.Estate.Name)).ToList(),
                 a.Price, r.Paid, a.Price - r.Paid, a.AgreedOn, a.AllottedAt, a.CancelledAt, a.Remarks,
                 a.FirstPayment, a.Months, a.Schedule.MonthlyPayment, a.Schedule.Standing(r.Paid, today).ToString(),
                 cancelled ? 0 : a.Schedule.Overdue(r.Paid, today), next?.DueOn, next?.Amount);
