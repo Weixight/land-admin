@@ -69,15 +69,8 @@ public sealed class BoundaryFigure
         Plane = new LocalPlane(corners);
         _plane = corners.Select(Plane.Project).ToArray();
 
-        double twice = 0, perimeter = 0;
-        for (var i = 0; i < _plane.Length; i++)
-        {
-            var (p, q) = (_plane[i], _plane[(i + 1) % _plane.Length]);
-            twice += p.East * q.North - q.East * p.North;
-            perimeter += p.DistanceTo(q);
-        }
-        SquareMetres = Math.Abs(twice) / 2;
-        PerimeterMetres = perimeter;
+        SquareMetres = PlaneFigure.SquareMetres(_plane);
+        PerimeterMetres = PlaneFigure.PerimeterMetres(_plane);
     }
 
     public LocalPlane Plane { get; }
@@ -141,5 +134,29 @@ public static class Utm
         }
         var north = p.Latitude >= 0;
         return new UtmPoint(z, north, 500_000 + 0.9996 * a * x, (north ? 0 : 10_000_000) + 0.9996 * a * y);
+    }
+
+    /// <summary>The WGS 84 position of a UTM grid position: the reverse of <see cref="Project"/>.</summary>
+    public static GeoPoint Unproject(UtmPoint p)
+    {
+        const double n = LocalPlane.F / (2 - LocalPlane.F);
+        const double n2 = n * n, n3 = n2 * n;
+        const double a = LocalPlane.A / (1 + n) * (1 + n2 / 4 + n2 * n2 / 64);
+        double[] beta = [n / 2 - 2 * n2 / 3 + 37 * n3 / 96, n2 / 48 + n3 / 15, 17 * n3 / 480];
+        double[] delta = [2 * n - 2 * n2 / 3 - 2 * n3, 7 * n2 / 3 - 8 * n3 / 5, 56 * n3 / 15];
+
+        var xi = (p.Northing - (p.IsNorth ? 0 : 10_000_000)) / (0.9996 * a);
+        var eta = (p.Easting - 500_000) / (0.9996 * a);
+        var (x, y) = (eta, xi);
+        for (var j = 1; j <= 3; j++)
+        {
+            x -= beta[j - 1] * Math.Cos(2 * j * xi) * Math.Sinh(2 * j * eta);
+            y -= beta[j - 1] * Math.Sin(2 * j * xi) * Math.Cosh(2 * j * eta);
+        }
+        var chi = Math.Asin(Math.Sin(y) / Math.Cosh(x));
+        var lat = chi;
+        for (var j = 1; j <= 3; j++) lat += delta[j - 1] * Math.Sin(2 * j * chi);
+        var lon = p.Zone * 6 - 183 + double.RadiansToDegrees(Math.Atan2(Math.Sinh(x), Math.Cos(y)));
+        return new GeoPoint(double.RadiansToDegrees(lat), lon);
     }
 }

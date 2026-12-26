@@ -91,6 +91,29 @@ Staff measure an entire parcel, or an allotment inside it, from **Land and surve
 
 The surveyor's licence number is recorded as typed; it is not checked against a register.
 
+## Subscribers, allotment and payments
+
+For private estates. These are in the API; the web and mobile screens follow with the new design.
+
+- **Land.** Add a whole land with the size on its title documents, then set out its pieces one at a time or a whole block at once (`POST /api/tenant/land/{id}/layout`). A piece can be in plots, acres, hectares or square metres, so a 500-acre farm is set out the same way as a plot. Roads and open space are set out as `Reserved` and can't be allocated.
+- **Allocation.** Reserve one or more pieces for a subscriber, confirm the allotment, or cancel it, which frees the land and keeps the record. A piece is held by one allocation at a time, and two people reserving it at once can't both succeed. Allotting land that isn't fully paid for has to be asked for.
+- **Payments.** Money is recorded, never collected online: amount, date, method, reference, payer details, receiving account, and a scan of the teller. A repeated reference or an overpayment is refused unless it is accepted on purpose. Payments are never edited or deleted. An Approver or Administrator voids a wrong one, with the reason.
+- **Who.** Estate managers and administrators sell and record payments. Approvers also see it all. Survey staff see who holds a plot, but not contact details or money.
+
+## Paper survey plans
+
+Staff upload a scan or photo (PDF, JPEG or PNG, up to 15 MB; `POST /api/tenant/files`), attach it to a land, and turn it into a boundary in one of three ways:
+
+- the corner **coordinates** listed on the plan
+- the **bearings and distances** along its sides, with the closing error reported and spread over the corners (Bowditch)
+- **tracing** the corners on the scan, scaled by control points or by one side of known length
+
+The entry can be corrected as often as needed. Nothing is read off the scan automatically. The API points out what looks misread: a poor closing error and the side that could explain it, an area that differs from the printed one, a skewed scan, or a clash with the land around it. Adopting the plan gives the land its boundary and size until it has a signed survey, which always counts first. A paper plan is never title-grade.
+
+Plans on a Minna grid stay on that grid. They are not placed on a map or compared with GPS surveys. The limits in `PlanRules` are working values that a registered surveyor should confirm.
+
+Files are stored in the database (`stored_files`). SQL Server Express and LocalDB hold at most 10 GB, so use a full edition once there are many scans.
+
 ## Configuration
 
 | Setting | Notes |
@@ -107,8 +130,8 @@ SMS is logged rather than sent until an SMS provider (Termii or Africa's Talking
 
 1. **Foundation** (this): API, tenants, roles, auth, Flutter mobile app and ASP.NET Core web app shells, CI
 2. Land records and maps (SQL Server geography parcels, flutter_map on mobile, Leaflet on the web)
-3. Estate allocation (layouts, plots, reservations, allocation with double-sale guard, letters with QR)
-4. Applications, configurable workflow and payments (C of O, Paystack, Remita, Flutterwave)
+3. Estate allocation (layouts, plots, reservations, allocation with double-sale guard, payment records, paper plans): built in the API; screens and allocation letters with QR are still to come
+4. Applications and configurable workflow. Payments are recorded, not collected online
 5. GPS and RTK survey (phone GPS, GNSS receiver, NTRIP, surveyor sign-off): built on mobile; the survey plan document is still to come
 6. KYC, digital signing, QR verification, pilot
 
