@@ -38,6 +38,19 @@ internal static class LandEndpoints
 
         api.MapPost("/land/{id:guid}/layout", async (Guid id, SetOutLayoutRequest req, LandRegister land, CancellationToken ct) =>
             (await land.SetOutAsync(id, req, ct)).ToHttp()).RequireTenant(CanMeasure);
+        api.MapGet("/land/{id:guid}/map", async (Guid id, EstateMaps maps, CancellationToken ct) =>
+            (await maps.GetAsync(id, ct)).ToHttp()).RequireTenant(CanView);
+        api.MapGet("/land/{id:guid}/corners", async (Guid id, EstateMaps maps, CancellationToken ct) =>
+            (await maps.CornersAsync(id, ct)).ToHttp()).RequireTenant(CanView);
+        api.MapPost("/land/{id:guid}/divide/preview", async (Guid id, DivideLandRequest req, EstateMaps maps, CancellationToken ct) =>
+            (await maps.PreviewDivideAsync(id, req, ct)).ToHttp()).RequireTenant(CanMeasure);
+        api.MapPost("/land/{id:guid}/divide", async (Guid id, DivideLandRequest req, EstateMaps maps, CancellationToken ct) =>
+            (await maps.SaveDivideAsync(id, req, ct)).ToHttp()).RequireTenant(CanMeasure);
+        api.MapPost("/land/{id:guid}/cut/preview", async (Guid id, CutLandRequest req, EstateMaps maps, CancellationToken ct) =>
+            (await maps.PreviewCutAsync(id, req, ct)).ToHttp()).RequireTenant(CanMeasure);
+        api.MapPost("/land/{id:guid}/cut", async (Guid id, CutLandRequest req, EstateMaps maps, CancellationToken ct) =>
+            (await maps.SaveCutAsync(id, req, ct)).ToHttp(l => Results.Created($"/api/tenant/land/{l.Id}", l))).RequireTenant(CanMeasure);
+        api.MapGet("/survey-records", (int? take, EstateMaps maps, CancellationToken ct) => maps.RecordsAsync(take, ct)).RequireTenant(CanView);
         api.MapDelete("/land/{id:guid}", async (Guid id, LandRegister land, CancellationToken ct) =>
             (await land.RemoveAsync(id, ct)).ToHttp(Results.NoContent())).RequireTenant(TenantRole.EstateManager, TenantRole.Administrator);
 
@@ -51,6 +64,8 @@ internal static class LandEndpoints
             (await plans.DescribeAsync(id, req, ct)).ToHttp()).RequireTenant(CanMeasure);
         api.MapPut("/plans/{id:guid}/boundary", async (Guid id, DigitizePlanRequest req, PaperPlans plans, CancellationToken ct) =>
             (await plans.DigitizeAsync(id, req, ct)).ToHttp()).RequireTenant(CanMeasure);
+        api.MapPost("/plans/{id:guid}/boundary/preview", async (Guid id, DigitizePlanRequest req, PaperPlans plans, CancellationToken ct) =>
+            (await plans.PreviewAsync(id, req, ct)).ToHttp()).RequireTenant(CanMeasure);
         api.MapPost("/plans/{id:guid}/adopt", async (Guid id, PaperPlans plans, CancellationToken ct) =>
             (await plans.AdoptAsync(id, ct)).ToHttp()).RequireTenant(CanAdopt);
         api.MapPost("/plans/{id:guid}/reopen", async (Guid id, PaperPlans plans, CancellationToken ct) =>

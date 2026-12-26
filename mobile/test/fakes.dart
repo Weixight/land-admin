@@ -1,23 +1,16 @@
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-
-const oyo = {
-  'id': '00000000-0000-0000-0000-000000000001',
-  'slug': 'oyo',
-  'name': 'Oyo State Ministry of Lands',
-  'kind': 'StateMinistry',
-  'branding': {
-    'appName': 'OYO LAND',
-    'governmentName': 'OYO STATE GOVERNMENT',
-    'agencyName': 'Oyo State Land Administration',
-    'seal': 'OY',
-    'tagline': 'Official mobile access to Oyo State land services.',
-    'primaryColor': '#0B6B3A',
-  },
-  'parentStateSlug': null,
-};
+import 'package:land_admin/api/models.dart';
+import 'package:land_admin/main.dart';
+import 'package:land_admin/state/session.dart';
+import 'package:land_admin/survey/gnss_fix.dart';
+import 'package:land_admin/survey/phone_gps.dart';
+import 'package:land_admin/widgets/photo.dart';
+import 'package:material_ui/material_ui.dart';
 
 const greenfield = {
   'id': '00000000-0000-0000-0000-000000000002',
@@ -32,7 +25,7 @@ const greenfield = {
     'tagline': 'Buy and pay for your plot with a verified allocation letter.',
     'primaryColor': '#1F5F8B',
   },
-  'parentStateSlug': 'oyo',
+  'parentStateSlug': null,
 };
 
 Map<String, dynamic> authJson({String access = 'access-1', String refresh = 'refresh-1', bool phoneConfirmed = true}) => {
@@ -65,4 +58,82 @@ class FakeApi {
 
   static http.Response json(Object body, [int status = 200]) =>
       http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
+}
+
+
+// An estate with one plot sold and one free, side by side, as the server describes them.
+Map<String, Object?> land(String id, String reference, {String? parent, String label = '', String name = '', double? size, String? availability, String? allocation, String? subscriber, String? standing, int plots = 0}) => {
+      'id': id, 'parentId': parent, 'kind': parent == null ? 'WholeLand' : 'Allotment', 'reference': reference, 'name': name, 'plotSizeName': '60 × 120 ft', 'plotSquareMetres': 668.901888,
+      'allottedSize': parent == null ? null : {'quantity': 1, 'unit': 'Plot'}, 'allottedSquareMetres': parent == null ? null : size, 'surveyedSquareMetres': null, 'signedSurveyId': null,
+      'allotmentCount': plots, 'use': parent == null ? null : 'Residential', 'block': null, 'statedSquareMetres': null, 'planSquareMetres': parent == null ? size : null, 'adoptedPlanId': null,
+      'availability': availability, 'allocationId': allocation, 'subscriberName': subscriber, 'standing': standing, 'label': label.isEmpty ? reference : label,
+    };
+
+final palmCourt = land('land-1', 'PC', name: 'Palm Court', size: 375900.8, plots: 2);
+final sold = land('plot-1', 'PC-A-001', parent: 'land-1', label: 'A1', size: 668.901888, availability: 'Reserved', allocation: 'al-1', subscriber: 'Bello Sample', standing: 'Paying');
+final free = land('plot-2', 'PC-A-002', parent: 'land-1', label: 'A2', size: 668.901888, availability: 'Available');
+
+List<Map<String, double>> box(double east, double north, double width, double height) =>
+    [for (final (e, n) in [(0.0, 0.0), (0.0, height), (width, height), (width, 0.0)]) {'east': east + e, 'north': north + n}];
+
+final allocation = {
+  'id': 'al-1', 'fileNumber': null, 'status': 'Reserved', 'subscriberId': 'su-1', 'subscriberName': 'Bello Sample', 'subscriberPhone': '+2348000000002',
+  'parcels': [{'landId': 'plot-1', 'reference': 'PC-A-001', 'label': 'A1', 'use': 'Residential', 'squareMetres': 668.901888, 'price': 3000000, 'estateId': 'land-1', 'estateName': 'Palm Court', 'estateReference': 'PC'}],
+  'price': 3000000, 'paid': 1800000, 'balance': 1200000, 'agreedOn': '2026-10-01', 'firstPayment': 1000000, 'months': 10, 'monthlyPayment': 200000,
+  'standing': 'Paying', 'overdue': 0, 'nextDueOn': '2027-01-01', 'nextDueAmount': 200000,
+};
+
+final payment = {
+  'id': 'pay-1', 'allocationId': 'al-1', 'subscriberName': 'Bello Sample', 'landReferences': ['PC-A-001'], 'amount': 200000, 'paidOn': '2026-12-23', 'method': 'BankTransfer',
+  'reference': 'TRF-778', 'payer': {'name': 'Sade Sample', 'phone': null, 'relationship': 'Spouse', 'bank': 'First Bank'}, 'hasEvidence': false, 'voidedAt': null, 'voidReason': null,
+};
+
+/// The estate above, signed in to with [roles].
+FakeApi estateApi({List<String> roles = const ['EstateManager']}) => FakeApi()
+  ..on('POST', '/api/auth/login', (_) => FakeApi.json(authJson()))
+  ..on('GET', '/api/me/workspaces', (_) => FakeApi.json([{'tenant': greenfield, 'roles': roles}]))
+  ..on('GET', '/api/tenant/land', (_) => FakeApi.json([palmCourt]))
+  ..on('GET', '/api/tenant/land/land-1', (_) => FakeApi.json(landDetail(palmCourt, [sold, free])))
+  ..on('GET', '/api/tenant/land/plot-1', (_) => FakeApi.json(landDetail(sold)))
+  ..on('GET', '/api/tenant/land/plot-2', (_) => FakeApi.json(landDetail(free)))
+  ..on('GET', '/api/tenant/land/land-1/map', (_) => FakeApi.json({
+        'boundary': box(0, 0, 40, 40), 'unplaced': 0,
+        'parcels': [{'landId': 'plot-1', 'label': 'A1', 'corners': box(0, 0, 20, 40)}, {'landId': 'plot-2', 'label': 'A2', 'corners': box(20, 0, 20, 40)}],
+      }))
+  ..on('GET', '/api/tenant/sales/summary', (_) => FakeApi.json({'paid': 1800000, 'balance': 1200000, 'overdue': 0}))
+  ..on('GET', '/api/tenant/allocations', (_) => FakeApi.json([allocation]))
+  ..on('GET', '/api/tenant/allocations/al-1', (_) => FakeApi.json({'allocation': allocation, 'payments': [payment]}))
+  ..on('GET', '/api/tenant/payments', (_) => FakeApi.json([payment]))
+  ..on('GET', '/api/tenant/survey-records', (_) => FakeApi.json([]))
+  ..on('GET', '/api/tenant/subscribers', (_) => FakeApi.json([]));
+
+Map<String, dynamic> landDetail(Map<String, Object?> land, [List<Object> plots = const []]) =>
+    {'land': land, 'allotments': plots, 'surveys': [], 'allottedSquareMetres': 668.901888 * plots.length, 'remainingSquareMetres': null};
+
+/// Opens the app already signed in.
+Future<MemorySessionStorage> openApp(WidgetTester tester, FakeApi api, {PhoneGps gps = const PhoneGps(), PhotoPicker photos = const PhotoPicker(), Size size = const Size(600, 3000)}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final storage = MemorySessionStorage(), session = Session(MemorySessionStorage());
+  await session.signIn(AuthResponse.fromJson(authJson()));
+  await tester.pumpWidget(LandAdminApp(session: session, storage: storage, httpClient: api.client, phoneGps: gps, photos: photos));
+  await tester.pumpAndSettle();
+  return storage;
+}
+
+Future<void> tap(WidgetTester tester, Finder what) async {
+  await tester.ensureVisible(what);
+  await tester.tap(what);
+  await tester.pumpAndSettle();
+}
+
+Finder byKey(String key) => find.byKey(Key(key));
+
+class FakePhoneGps extends PhoneGps {
+  const FakePhoneGps(this.latitude);
+  final double Function() latitude;
+  @override
+  Stream<GnssFix> fixes() => Stream.periodic(const Duration(seconds: 1),
+      (_) => GnssFix(latitude: latitude(), longitude: 3.9, quality: FixQuality.autonomous, horizontalAccuracy: 4, receivedAt: clock.now()));
 }

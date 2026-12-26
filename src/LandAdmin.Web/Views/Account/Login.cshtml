@@ -3,31 +3,12 @@
     ViewData["Title"] = "Sign in";
     Layout = "_AuthLayout";
 }
-
-<h1>Welcome back</h1>
-<p class="sub">Sign in to continue. For citizens, buyers, surveyors, and ministry and estate staff.</p>
-
-<form asp-action="Login" method="post" novalidate>
-    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+<h1>Sign in to your land</h1>
+<form asp-action="Login" method="post" class="stack" novalidate>
+    <div asp-validation-summary="ModelOnly" class="err" role="alert"></div>
     <input type="hidden" asp-for="ReturnUrl" />
-    <div class="mb-3">
-        <label asp-for="Email" class="form-label"></label>
-        <div class="input-icon">
-            <i class="bi bi-envelope"></i>
-            <input asp-for="Email" class="form-control" autocomplete="email" placeholder="you@example.com" autofocus />
-        </div>
-        <span asp-validation-for="Email" class="small"></span>
-    </div>
-    <div class="mb-4">
-        <label asp-for="Password" class="form-label"></label>
-        <div class="input-icon">
-            <i class="bi bi-lock"></i>
-            <input asp-for="Password" class="form-control" autocomplete="current-password" placeholder="Your password" />
-        </div>
-        <span asp-validation-for="Password" class="small"></span>
-    </div>
-    <button type="submit" class="btn btn-brand btn-lg w-100">Sign in</button>
+    <label class="lab">Email<input asp-for="Email" class="inp" autocomplete="email" autofocus /><span asp-validation-for="Email"></span></label>
+    <label class="lab">Password<input asp-for="Password" class="inp" autocomplete="current-password" /><span asp-validation-for="Password"></span></label>
+    <button type="submit" class="btn">Sign in</button>
 </form>
-
-<div class="divider">New to Land Admin?</div>
-<a class="btn btn-outline-brand w-100" asp-action="Register">Create an account</a>
+<p>New here? <a asp-action="Register">Create an account</a>. Subscribers see their land once they confirm the phone number the estate has for them.</p>

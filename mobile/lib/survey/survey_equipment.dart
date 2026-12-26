@@ -44,6 +44,16 @@ class SurveyEquipment extends ChangeNotifier {
   Stream<GnssFix> get fixes => _fixes.stream;
   ReceiverLink? get link => _link;
   bool get isConnected => _link != null;
+
+  /// Someone chose to go on with the phone's own GPS instead of a receiver.
+  bool usesPhone = false;
+  bool get isReady => isConnected || usesPhone;
+
+  void usePhone() {
+    usesPhone = true;
+    notifyListeners();
+  }
+
   bool get isPractice => _link is PracticeLink;
   SurveyMethod get method => isPractice ? SurveyMethod.practice : SurveyMethod.rtkReceiver;
 
@@ -73,6 +83,7 @@ class SurveyEquipment extends ChangeNotifier {
   Future<void> use(ReceiverLink link) async {
     await disconnect();
     _link = link;
+    usesPhone = false;
     _nmea = NmeaReader();
     lostMessage = null;
     _reading = link.bytes.listen((bytes) {

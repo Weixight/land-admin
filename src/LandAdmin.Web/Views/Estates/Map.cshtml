@@ -1,0 +1,116 @@
+@model EstateModel
+@{
+    var land = Model.Detail.Land;
+    var session = ViewData[nameof(ApiSession)] as ApiSession;
+    ViewData["Title"] = Display.NameOf(land);
+    ViewData["Nav"] = "estates";
+    ViewData["Estate"] = land.Id;
+    var plots = Model.Detail.Allotments;
+    var size = Display.SizeOf(land);
+    var draft = Model.Records.FirstOrDefault(r => r is { Kind: "Plan", Status: "Imported" or "Digitized" });
+}
+<main class="split">
+    <section class="stage">
+        <div class="toolbar">
+            <h1>@Display.NameOf(land)</h1>
+            <div class="seg" role="group" aria-label="Show plots" id="legend">
+                @foreach (var g in plots.GroupBy(Display.State).OrderBy(g => Array.IndexOf(["free", "paying", "late", "paid", "held", "kept"], g.Key)))
+                {
+                    <button type="button" aria-pressed="false" data-state="@g.Key"><span class="dot @g.Key"></span>@Display.StateText(g.Key) <b>@g.Count()</b></button>
+                }
+            </div>
+            @if (plots.Count > 0)
+            {
+                <label class="find"><span class="vh">Find a plot</span><input id="find" class="inp" placeholder="Find a plot" list="names" autocomplete="off" /></label>
+                <datalist id="names">@foreach (var p in plots.Take(500)) { <option value="@p.Label"></option> }</datalist>
+            }
+        </div>
+        <div class="map" id="map" data-label="Map of @Display.NameOf(land)">
+            @if (Model.Map.Boundary.Count == 0)
+            {
+                <div class="map-card"><h2>No digital boundary yet</h2>
+                    <p>@(draft is null ? "Digitise its paper survey plan, or measure it with the phone app and a survey device." : "Its paper plan is here, but the corners are not finished.")</p>
+                    @if (session.CanMeasure())
+                    {
+                        if (draft is null)
+                        {
+                            <a class="btn" asp-controller="Surveys" asp-action="NewPlan" asp-route-land="@land.Id" asp-route-id="">Digitise a plan</a>
+                        }
+                        else
+                        {
+                            <a class="btn" asp-controller="Surveys" asp-action="Plan" asp-route-id="@draft.Id">Finish the plan</a>
+                        }
+                    }
+                </div>
+            }
+            else if (plots.Count == 0 && session.CanMeasure())
+            {
+                <div class="map-card"><h2>The boundary is digital</h2><p>Divide it into plots and roads, or cut farm parcels from it when you allot.</p><a class="btn" asp-action="Divide" asp-route-id="@land.Id">Divide into plots</a></div>
+            }
+        </div>
+    </section>
+    <aside class="side">
+        <div id="plot" class="stack" aria-live="polite">@if (Model.Selected is { } sel) { <partial name="_Plot" model="sel" /> }</div>
+        <div id="whole" class="stack" hidden="@(Model.Selected is not null)">
+            <div><div class="sm mute">@(land.SurveyedSquareMetres is not null || land.PlanSquareMetres is not null ? "Whole land inside the red boundary" : "Whole land, from its papers")</div>
+                <div class="big" id="size" data-metres="@FormattableString.Invariant($"{size}")" data-plot="@FormattableString.Invariant($"{land.PlotSquareMetres}")">@(size > 0 ? Display.Size(size) : "Not known yet")</div>
+                @if (size > 0)
+                {
+                    <div class="seg even" role="group" aria-label="Unit" id="units" style="margin-top: 10px"><button type="button" aria-pressed="false" data-unit="plots">Plots</button><button type="button" aria-pressed="true" data-unit="acres">Acres</button><button type="button" aria-pressed="false" data-unit="hectares">Hectares</button></div>
+                }
+            </div>
+            <div>
+                @if (Model.Summary is { } s)
+                {
+                    <div class="kv"><span>Sale value allotted</span><b>@Display.Naira(s.Price)</b></div>
+                    <div class="kv"><span>Received</span><b>@Display.Naira(s.Paid)</b></div>
+                    <div class="kv"><span>Still to be paid</span><b>@Display.Naira(s.Balance)</b></div>
+                }
+                @if (Model.Detail.RemainingSquareMetres is { } open && plots.Count > 0)
+                {
+                    <div class="kv"><span>Not set out</span><b>@Display.Size(open)</b></div>
+                }
+                <div class="kv"><span>Boundary from</span><b>@(land.SurveyedSquareMetres is not null ? "Signed survey" : land.PlanSquareMetres is not null ? "Paper plan, not checked on site" : "Nothing yet")</b></div>
+            </div>
+            @if (Model.Summary?.MostOverdue.Count > 0)
+            {
+                <div><h2>Overdue here</h2>
+                @foreach (var a in Model.Summary.MostOverdue)
+                {
+                    <button type="button" class="rowbtn" data-plot="@a.Parcels[0].LandId"><span><b>@a.SubscriberName</b><br />@Display.Parcels(a)</span><b>@Display.Naira(a.Overdue)</b></button>
+                }
+                </div>
+            }
+            @if (Model.Unplaced.Count > 0)
+            {
+                <details><summary class="link">@Model.Unplaced.Count not on the map</summary>
+                @foreach (var p in Model.Unplaced.Take(200))
+                {
+                    <button type="button" class="rowbtn" data-plot="@p.Id"><span><b>@p.Reference</b><br />@Display.Size(p.AllottedSize!)</span><span class="row"><span class="dot @Display.State(p)"></span>@Display.StateText(Display.State(p))</span></button>
+                }
+                </details>
+            }
+            @if (Model.Records.Count > 0)
+            {
+                <div><h2>Plans and surveys</h2>
+                @foreach (var r in Model.Records)
+                {
+                    <a class="rowbtn" asp-controller="Surveys" asp-action="@(r.Kind == "Plan" ? "Plan" : "Survey")" asp-route-id="@r.Id"><span>@Display.Record(r)<br /><span class="mute">@Display.Day(r.AddedAt)</span></span><span class="sm">@Display.RecordState(r)</span></a>
+                }
+                </div>
+            }
+            @if (plots.Count > 0)
+            {
+                <p class="mute sm">Select a plot on the map to see who holds it, how it was paid for and its survey.</p>
+                @if (session.CanMeasure() && Model.Map.Boundary.Count > 0)
+                {
+                    <a class="ghost" asp-action="Divide" asp-route-id="@land.Id">Divide the open land</a>
+                }
+            }
+        </div>
+    </aside>
+</main>
+<script type="application/json" id="land">@Json.Serialize(Model.Map)</script>
+@section Scripts {
+<script src="~/js/estate.js" asp-append-version="true"></script>
+}

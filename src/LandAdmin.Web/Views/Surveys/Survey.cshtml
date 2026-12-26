@@ -1,0 +1,45 @@
+@model SurveyDto
+@{
+    var session = ViewData[nameof(ApiSession)] as ApiSession;
+    ViewData["Title"] = "Survey of " + Model.LandReference;
+    ViewData["Nav"] = "surveys";
+    var map = new MapData(Model.Points.Select(p => new[] { p.Easting, p.Northing }).ToList(), []);
+    var title = Model.Grade == "TitleGrade";
+}
+<main class="split">
+    <section class="stage"><div class="map" id="map" data-label="Surveyed boundary"></div></section>
+    <aside class="side wide">
+        <div><h1>Survey of @Model.LandReference</h1><p class="b" style="margin-top: 6px">@(Model.Status == "Submitted" ? "Waiting for a surveyor to check it" : Model.Status), @(title ? "title-grade" : "not title-grade")</p></div>
+        <div><div class="big">@Display.Metres(Model.SquareMetres)</div><div>@Display.Number(Model.SquareMetres / Display.Acre, 3) acres, give or take @Model.AreaUncertainty.ToString("#,0.0") m²</div></div>
+        <div><div class="kv"><span>Measured with</span><b>@(Model.Receiver ?? (Model.Method == "PhoneGps" ? "Phone GPS" : Model.Method))</b></div><div class="kv"><span>Corrections from</span><b>@(Model.CorrectionSource ?? "None")</b></div><div class="kv"><span>Closing check</span><b>@(Model.Misclosure is { } c ? $"{c * 100:0.0} cm" : "Not measured")</b></div><div class="kv"><span>Measured by</span><b>@Model.CapturedByName, @Display.Day(Model.SubmittedAt)</b></div>
+        @if (Model.SurveyorName is not null)
+        {
+            <div class="kv"><span>Signed by</span><b>@Model.SurveyorName, licence @Model.SurveyorLicence, @Display.Day(Model.DecidedAt!.Value)</b></div>
+        }
+        @if (Model.Remarks is not null)
+        {
+            <div class="kv"><span>Remarks</span><b>@Model.Remarks</b></div>
+        }
+        </div>
+        @if (Model.Shortfalls.Count > 0)
+        {
+            <div class="warn"><b>Why it is not title-grade</b><ul>@foreach (var s in Model.Shortfalls) { <li>@s</li> }</ul></div>
+        }
+        @if (Model.Conflicts.Count > 0)
+        {
+            <div class="problem"><b>Clashes with other boundaries</b><ul>@foreach (var s in Model.Conflicts) { <li>@s</li> }</ul></div>
+        }
+        <partial name="_Lines" model="(Model.Points.Select(p => (p.Point.Label, p.Easting, p.Northing)).ToList(), Model.Sides.Select(s => (s.From, s.To, s.Metres, s.GridBearing)).ToList())" />
+        <a class="ghost" asp-controller="Estates" asp-action="Map" asp-route-id="@Model.LandId">Show the land</a>
+        @if (session.CanSign() && Model.Status == "Submitted")
+        {
+            @if (title && Model.Conflicts.Count == 0)
+            {
+                <form asp-action="Sign" asp-route-id="@Model.Id" method="post" class="box stack"><h2>Sign this survey</h2><label class="lab">Registered surveyor’s name<input name="SurveyorName" class="inp" required /></label><label class="lab">Licence number<input name="Licence" class="inp" required /></label><label class="check"><input type="checkbox" name="BeaconsConfirmed" value="true" required /><span>The measured points are the beacons on the ground.</span></label><label class="lab"><span>Remarks <span class="hint">optional</span></span><input name="Remarks" class="inp" /></label><button type="submit" class="btn">Sign as the land’s boundary</button></form>
+            }
+            <details><summary class="link">Return it for another measurement</summary><form asp-action="Return" asp-route-id="@Model.Id" method="post" class="stack" style="padding-top: 10px"><label class="lab">What has to be measured again?<input name="remarks" class="inp" required /></label><button type="submit" class="ghost">Return it</button></form></details>
+        }
+    </aside>
+</main>
+<script type="application/json" id="land">@Json.Serialize(map)</script>
+@section Scripts { <script>new LandMap(document.getElementById('map'), landData('land'), { live: true });</script> }

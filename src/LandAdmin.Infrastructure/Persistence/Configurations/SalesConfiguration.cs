@@ -24,6 +24,7 @@ internal sealed class SubscriberConfiguration : IEntityTypeConfiguration<Subscri
         b.Property(s => s.NextOfKinPhone).HasMaxLength(20);
         b.Property(s => s.FileNumber).HasMaxLength(60);
         b.HasIndex(s => new { s.TenantId, s.Name });
+        b.HasIndex(s => s.Phone);
         b.HasIndex(s => new { s.TenantId, s.FileNumber }).IsUnique().HasFilter("[FileNumber] IS NOT NULL");
         b.HasOne<Tenant>().WithMany().HasForeignKey(s => s.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
@@ -38,6 +39,8 @@ internal sealed class AllocationConfiguration : IEntityTypeConfiguration<Allocat
         b.Property(a => a.FileNumber).HasMaxLength(60);
         b.Property(a => a.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(a => a.Price).HasPrecision(18, 2);
+        b.Property(a => a.FirstPayment).HasPrecision(18, 2);
+        b.Ignore(a => a.Schedule);
         b.Property(a => a.Remarks).HasMaxLength(1000);
         b.Property(a => a.RowVersion).IsRowVersion();
         b.HasIndex(a => new { a.TenantId, a.Status });

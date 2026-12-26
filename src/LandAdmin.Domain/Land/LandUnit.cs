@@ -91,6 +91,13 @@ public sealed class LandUnit : Entity, ITenantOwned
     /// <summary>The signed survey that gives this land its boundary.</summary>
     public Guid? SignedSurveyId { get; private set; }
 
+    /// <summary>
+    /// Where the layout puts this piece, on <see cref="OutlineGrid"/>. It draws the piece on the estate map until a
+    /// paper plan or a signed survey gives it a real boundary.
+    /// </summary>
+    public IReadOnlyList<PlanePoint>? Outline { get; private set; }
+    public PlanGrid? OutlineGrid { get; private set; }
+
     /// <summary>The digitized paper plan that gives this land its boundary until it has a signed survey.</summary>
     public Guid? AdoptedPlanId { get; private set; }
 
@@ -105,6 +112,12 @@ public sealed class LandUnit : Entity, ITenantOwned
     public byte[] RowVersion { get; private set; } = [];
 
     public void Touch() => Revision++;
+
+    public void Place(PlanGrid grid, IReadOnlyList<PlanePoint> corners)
+    {
+        if (Kind != LandKind.Allotment) throw new InvalidOperationException("Only an allotment is placed by a layout.");
+        (OutlineGrid, Outline) = (grid, corners);
+    }
 
     public void AdoptBoundary(BoundarySurvey survey)
     {

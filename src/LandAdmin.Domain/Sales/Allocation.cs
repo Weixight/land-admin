@@ -36,7 +36,8 @@ public sealed class Allocation : Entity, ITenantOwned
 
     private Allocation() { }
 
-    public Allocation(Guid tenantId, Guid subscriberId, string? fileNumber, DateOnly agreedOn, IEnumerable<(LandUnit Land, decimal Price)> parcels)
+    public Allocation(Guid tenantId, Guid subscriberId, string? fileNumber, DateOnly agreedOn, IEnumerable<(LandUnit Land, decimal Price)> parcels,
+        decimal? firstPayment = null, int months = 0)
     {
         TenantId = tenantId;
         SubscriberId = subscriberId;
@@ -50,6 +51,10 @@ public sealed class Allocation : Entity, ITenantOwned
         }
         if (_parcels.Count == 0) throw new ArgumentException("An allocation needs at least one piece of land.", nameof(parcels));
         Price = _parcels.Sum(p => p.Price);
+        if (months is < 0 or > PaymentSchedule.MaxMonths) throw new ArgumentException("The number of months is out of range.", nameof(months));
+        Months = months;
+        FirstPayment = months == 0 ? Price : firstPayment ?? 0;
+        if (FirstPayment < 0 || FirstPayment > Price) throw new ArgumentException("The first payment can't be more than the price.", nameof(firstPayment));
     }
 
     public Guid TenantId { get; private set; }
@@ -62,6 +67,11 @@ public sealed class Allocation : Entity, ITenantOwned
 
     /// <summary>The total of the parcels' prices, in naira.</summary>
     public decimal Price { get; private set; }
+
+    /// <summary>Due on the day it was agreed. The rest follows in equal monthly payments.</summary>
+    public decimal FirstPayment { get; private set; }
+    public int Months { get; private set; }
+    public PaymentSchedule Schedule => new(Price, FirstPayment, Months, AgreedOn);
     public DateTimeOffset? AllottedAt { get; private set; }
     public Guid? AllottedByUserId { get; private set; }
     public DateTimeOffset? CancelledAt { get; private set; }

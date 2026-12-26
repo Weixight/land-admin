@@ -1,25 +1,16 @@
 @model VerifyPhoneForm
 @{
     ViewData["Title"] = "Confirm your phone";
-    ViewData["AsideTitle"] = "Receipts and alerts go to your phone.";
-    ViewData["AsideText"] = "Payment receipts, allocation letters and application updates are sent by SMS to the number you confirm.";
     Layout = "_AuthLayout";
     var session = ViewData[nameof(ApiSession)] as ApiSession;
 }
-
-<span class="stat-icon mb-3"><i class="bi bi-phone-vibrate"></i></span>
 <h1>Confirm your phone</h1>
-<p class="sub">We sent a 6-digit code by SMS to <strong class="text-body">@(session?.Auth?.User.PhoneNumber ?? "your phone")</strong>. It expires in 10 minutes.</p>
-
-<form asp-action="VerifyPhone" method="post" novalidate>
-    <div class="mb-3">
-        <label asp-for="Code" class="form-label">6-digit code</label>
-        <input asp-for="Code" class="form-control code-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••" autofocus />
-        <span asp-validation-for="Code" class="small"></span>
-    </div>
-    <button type="submit" class="btn btn-brand btn-lg w-100">Confirm</button>
+<p>We sent a 6-digit code by SMS to <b>@(session?.Auth?.User.PhoneNumber ?? "your phone")</b>. It works for 10 minutes.</p>
+<form asp-action="VerifyPhone" method="post" class="stack" novalidate>
+    <label class="lab">6-digit code<input asp-for="Code" class="inp" style="font-size: 24px; letter-spacing: .3em; min-height: 56px" inputmode="numeric" maxlength="6" autocomplete="one-time-code" autofocus /><span asp-validation-for="Code"></span></label>
+    <button type="submit" class="btn">Confirm</button>
 </form>
-<form asp-action="ResendCode" method="post" class="mt-2">
-    <button type="submit" class="btn btn-outline-brand w-100"><i class="bi bi-arrow-repeat me-1"></i>Send a new code</button>
-</form>
-<p class="mt-4 text-center"><a asp-controller="Home" asp-action="Index" class="muted">Do this later</a></p>
+<div class="between">
+    <form asp-action="ResendCode" method="post"><button type="submit" class="link">Send a new code</button></form>
+    <a class="link" asp-controller="Home" asp-action="Index">Do this later</a>
+</div>

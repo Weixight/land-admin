@@ -17,9 +17,14 @@ internal static class SalesEndpoints
 
     public static void MapSalesEndpoints(this IEndpointRouteBuilder app)
     {
+        // A subscriber's own land. They hold no role in the estate: MyLand matches them by their confirmed phone number.
+        app.MapGet("/api/me/estates", (MyLand mine, CancellationToken ct) => mine.EstatesAsync(ct)).WithTags("My land").RequireAuthorization();
+        app.MapGet("/api/tenant/my-land", async (MyLand mine, CancellationToken ct) => (await mine.GetAsync(ct)).ToHttp())
+            .WithTags("My land").RequireAuthorization().RequireTenant();
+
         var api = app.MapGroup("/api/tenant").WithTags("Subscribers, allocations and payments").RequireAuthorization();
 
-        api.MapGet("/sales/summary", (Allocations allocations, CancellationToken ct) => allocations.SummaryAsync(ct)).RequireTenant(CanView);
+        api.MapGet("/sales/summary", (Guid? landId, Allocations allocations, CancellationToken ct) => allocations.SummaryAsync(landId, ct)).RequireTenant(CanView);
 
         api.MapGet("/subscribers", (string? search, int? skip, int? take, Subscribers subscribers, CancellationToken ct) =>
             subscribers.ListAsync(search, skip, take, ct)).RequireTenant(CanView);
@@ -41,10 +46,12 @@ internal static class SalesEndpoints
         api.MapPost("/allocations/{id:guid}/cancel", async (Guid id, CancelAllocationRequest req, Allocations allocations, CancellationToken ct) =>
             (await allocations.CancelAsync(id, req, ct)).ToHttp()).RequireTenant(CanView);
 
-        api.MapGet("/payments", (string? search, DateOnly? from, DateOnly? to, int? skip, int? take, Payments payments, CancellationToken ct) =>
-            payments.ListAsync(search, from, to, skip, take, ct)).RequireTenant(CanView);
+        api.MapGet("/payments", async (string? search, string? method, DateOnly? from, DateOnly? to, int? skip, int? take, Payments payments, CancellationToken ct) =>
+            (await payments.ListAsync(search, method, from, to, skip, take, ct)).ToHttp()).RequireTenant(CanView);
         api.MapPost("/allocations/{id:guid}/payments", async (Guid id, RecordPaymentRequest req, Payments payments, CancellationToken ct) =>
             (await payments.RecordAsync(id, req, ct)).ToHttp()).RequireTenant(CanSell);
+        api.MapGet("/payments/{id:guid}", async (Guid id, Payments payments, CancellationToken ct) =>
+            (await payments.GetAsync(id, ct)).ToHttp()).RequireTenant(CanView);
         api.MapPost("/payments/{id:guid}/void", async (Guid id, VoidPaymentRequest req, Payments payments, CancellationToken ct) =>
             (await payments.VoidAsync(id, req, ct)).ToHttp()).RequireTenant(CanVoid);
         api.MapGet("/payments/{id:guid}/file", async (Guid id, Payments payments, CancellationToken ct) =>

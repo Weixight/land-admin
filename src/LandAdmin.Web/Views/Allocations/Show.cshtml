@@ -1,0 +1,72 @@
+@model AllocationModel
+@{
+    var a = Model.Detail.Allocation;
+    var session = ViewData[nameof(ApiSession)] as ApiSession;
+    var allotted = a.Status == "Allotted";
+    var cancelled = a.Status == "Cancelled";
+    var paidAll = a.Balance <= 0;
+    var estate = a.Parcels[0];
+    ViewData["Title"] = (allotted ? "Letter of allocation, " : "Reservation, ") + a.SubscriberName;
+    ViewData["Nav"] = "subscribers";
+    ViewData["Allocation"] = a.Id;
+    var size = a.Parcels.Sum(p => p.SquareMetres);
+}
+<main class="desk">
+    <article class="sheet">
+        <div class="head"><div><b style="font-size: 20px">@Model.Workspace.Tenant.Branding.AgencyName</b></div><div class="sm r">@Display.NumberOf(a)<br />@Display.Day(a.AllottedAt is { } on ? DateOnly.FromDateTime(on.ToOffset(TimeSpan.FromHours(1)).Date) : a.AgreedOn)</div></div>
+        <h1>@(cancelled ? "Cancelled allocation" : allotted ? "Letter of allocation" : "Letter of reservation")</h1>
+        <p>Dear @a.SubscriberName,</p>
+        @if (cancelled)
+        {
+            <p>@Display.Parcels(a) at @Display.EstateOf(a) is no longer held for you. @a.Remarks</p>
+        }
+        else
+        {
+            <p>We have @(allotted ? "allotted to you" : "reserved for you") <b>@Display.Parcels(a)</b> at @Display.EstateOf(a), measuring @Display.Size(size), at the agreed price of <b>@Display.Naira(a.Price)</b>. @(a.Months == 0 ? "Payment is due in full." : $"Payment is {Display.Plan(a)}.")</p>
+            @if (!allotted)
+            {
+                <p>Nobody else can be given this land while it is reserved. It will be allotted to you when it is fully paid for.</p>
+            }
+        }
+        <div class="map" data-still="land" data-near="1" data-mine="@string.Join(' ', a.Parcels.Select(p => p.LandId))" data-label="Map showing @Display.Parcels(a)"></div>
+        <div>@foreach (var p in a.Parcels.Take(12)) { <div class="kv"><span>@p.Reference@(p.Name.Length > 0 ? ", " + p.Name : "")</span><b>@Display.Size(p.SquareMetres)</b></div> }
+        @if (a.Parcels.Count > 12) { <div class="kv"><span>And @(a.Parcels.Count - 12) more</span><b>@Display.Size(size) in all</b></div> }</div>
+        <p>Received to @Display.Day(Display.Today): <b>@Display.Naira(a.Paid)</b>. Balance: <b>@Display.Naira(Math.Max(0, a.Balance))</b>.</p>
+        <div class="signs"><span>For the company</span><span>Subscriber</span></div>
+    </article>
+    <aside>
+        @if (Model.Fresh)
+        {
+            <p class="box b" role="status">@Display.Parcels(a) @(a.Parcels.Count == 1 ? "is" : "are") now @(allotted ? "allotted to" : "reserved for") @a.SubscriberName.</p>
+        }
+        @if (!cancelled)
+        {
+            <button type="button" class="btn" data-print>Print or save as PDF</button>
+            @if (session.CanSell() && !paidAll)
+            {
+                <a class="btn" asp-controller="Payments" asp-action="New" asp-route-allocation="@a.Id" asp-route-id="">Record payment</a>
+            }
+        }
+        <a class="ghost" asp-controller="Estates" asp-action="Map" asp-route-id="@estate.EstateId" asp-route-plot="@estate.LandId">Show on the map</a>
+        <a class="ghost" asp-controller="Subscribers" asp-action="Index" asp-route-id="@a.SubscriberId">Open subscriber record</a>
+        @if (session.CanSell() && a.Status == "Reserved")
+        {
+            <form asp-action="Confirm" asp-route-id="@a.Id" method="post" class="box stack"><h2>Allot this land</h2>
+                @if (paidAll)
+                {
+                    <p>It is fully paid for.</p>
+                }
+                else
+                {
+                    <label class="check"><input type="checkbox" name="despiteBalance" value="true" required /><span>Allot it although <b>@Display.Naira(a.Balance)</b> is still to be paid. The balance stays on the record.</span></label>
+                    <label class="lab"><span>Note <span class="hint">optional</span></span><input name="remarks" class="inp" maxlength="1000" /></label>
+                }
+                <button type="submit" class="btn">Allot to @a.SubscriberName</button></form>
+        }
+        @if (session.CanSell() && !cancelled)
+        {
+            <details class="box"><summary class="link danger">Cancel this allocation</summary><form asp-action="Cancel" asp-route-id="@a.Id" method="post" class="stack" style="padding-top: 10px"><p class="sm">The land becomes available again. Its payments stay on the record@(a.Paid > 0 ? $", and {Display.Naira(a.Paid)} has been received" : "").</p><label class="lab">Reason<input name="reason" class="inp" maxlength="1000" required /></label><button type="submit" class="ghost danger">Cancel the allocation</button></form></details>
+        }
+    </aside>
+</main>
+<script type="application/json" id="land">@Json.Serialize(Model.Map)</script>

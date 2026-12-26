@@ -1,0 +1,20 @@
+@model SubscriberForm
+@{
+    ViewData["Title"] = Model.Id is null ? "Add a subscriber" : "Change details";
+    ViewData["Nav"] = "subscribers";
+}
+<main class="page narrow">
+    <h1>@ViewData["Title"]</h1>
+    <form asp-action="Save" asp-route-id="" method="post" class="stack" style="max-width: 720px">
+        <div asp-validation-summary="ModelOnly" class="err" role="alert"></div>
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <div class="grid2"><label class="lab">Full name or company<input name="Name" value="@Model.Name" class="inp" maxlength="200" required /></label>
+        <label class="lab">Kind<select name="Kind" class="inp"><option value="Individual">A person</option><option value="Organisation" selected="@(Model.Kind == "Organisation")">A company or group</option></select></label></div>
+        <div class="grid2"><label class="lab"><span>Phone <span class="hint">lets them see their land in the app</span></span><input name="Phone" value="@Model.Phone" class="inp" inputmode="tel" required /></label><label class="lab">Email<input name="Email" value="@Model.Email" type="email" class="inp" /></label></div>
+        <label class="lab">Address<input name="Address" value="@Model.Address" class="inp" maxlength="400" /></label>
+        <label class="lab"><span>Contact person <span class="hint">for a company or group</span></span><input name="ContactPerson" value="@Model.ContactPerson" class="inp" maxlength="200" /></label>
+        <div class="grid2"><label class="lab">Next of kin<input name="KinName" value="@Model.KinName" class="inp" maxlength="200" /></label><label class="lab">Their phone<input name="KinPhone" value="@Model.KinPhone" class="inp" inputmode="tel" /></label></div>
+        <label class="lab"><span>Your file number <span class="hint">optional</span></span><input name="FileNumber" value="@Model.FileNumber" class="inp" maxlength="60" /></label>
+        <div class="row"><button type="submit" class="btn">Save</button><a class="ghost" asp-action="Index" asp-route-id="@Model.Id">Cancel</a></div>
+    </form>
+</main>

@@ -1,16 +1,23 @@
 import 'package:go_router/go_router.dart';
 
-import 'screens/home_screen.dart';
-import 'screens/land/capture_screen.dart';
-import 'screens/land/land_list_screen.dart';
-import 'screens/land/land_screen.dart';
-import 'screens/land/receiver_screen.dart';
-import 'screens/land/review_screen.dart';
-import 'screens/land/survey_screen.dart';
+import 'screens/account_screens.dart';
+import 'screens/allot_screen.dart';
+import 'screens/land_screen.dart';
 import 'screens/login_screen.dart';
-import 'screens/register_screen.dart';
+import 'screens/my_land_screen.dart';
+import 'screens/sales/payments_screen.dart';
+import 'screens/sales/record_payment_screen.dart';
+import 'screens/sales/subscribers_screen.dart';
+import 'screens/shell.dart';
+import 'screens/survey/capture_screen.dart';
+import 'screens/survey/corner_screen.dart';
+import 'screens/survey/new_plan_screen.dart';
+import 'screens/survey/plan_screen.dart';
+import 'screens/survey/receiver_screen.dart';
+import 'screens/survey/review_screen.dart';
+import 'screens/survey/survey_hub_screen.dart';
+import 'screens/survey/survey_screen.dart';
 import 'screens/team_screen.dart';
-import 'screens/verify_phone_screen.dart';
 import 'state/session.dart';
 
 GoRouter buildRouter(Session session) => GoRouter(
@@ -18,23 +25,41 @@ GoRouter buildRouter(Session session) => GoRouter(
       initialLocation: '/',
       redirect: (context, state) {
         const public = {'/login', '/register'};
-        final signedIn = session.isSignedIn;
-        final atPublic = public.contains(state.matchedLocation);
-        if (!signedIn && !atPublic) return '/login';
-        if (signedIn && atPublic) return '/';
+        // Pages any signed-in person may open. The rest are for an estate's staff.
+        const personal = {'/', '/my-land', '/verify-phone'};
+        final at = state.matchedLocation;
+        if (!session.isSignedIn) return public.contains(at) ? null : '/login';
+        if (public.contains(at)) return '/';
+        if (!personal.contains(at) && session.workspace == null) return '/';
         return null;
       },
       routes: [
+        GoRoute(path: '/', builder: (_, _) => const StartScreen()),
         GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
         GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
         GoRoute(path: '/verify-phone', builder: (_, _) => const VerifyPhoneScreen()),
+        GoRoute(path: '/my-land', builder: (_, _) => const MyLandScreen()),
         GoRoute(path: '/team', builder: (_, _) => const TeamScreen()),
-        GoRoute(path: '/land', builder: (_, _) => const LandListScreen()),
-        GoRoute(path: '/land/:id', builder: (_, s) => LandScreen(landId: s.pathParameters['id']!)),
+        StatefulShellRoute.indexedStack(
+          builder: (_, _, shell) => EstateShell(shell),
+          branches: [
+            StatefulShellBranch(routes: [
+              GoRoute(path: '/land', builder: (_, s) => LandScreen(estateId: s.uri.queryParameters['estate'], plotId: s.uri.queryParameters['plot'])),
+            ]),
+            StatefulShellBranch(routes: [GoRoute(path: '/survey', builder: (_, _) => const SurveyHubScreen())]),
+            StatefulShellBranch(routes: [GoRoute(path: '/payments', builder: (_, _) => const PaymentsScreen())]),
+            StatefulShellBranch(routes: [GoRoute(path: '/subscribers', builder: (_, _) => const SubscribersScreen())]),
+          ],
+        ),
+        GoRoute(path: '/land/:id/allot', builder: (_, s) => AllotScreen(landId: s.pathParameters['id']!)),
         GoRoute(path: '/land/:id/capture', builder: (_, s) => CaptureScreen(landId: s.pathParameters['id']!)),
         GoRoute(path: '/land/:id/review', builder: (_, s) => ReviewScreen(landId: s.pathParameters['id']!)),
-        GoRoute(path: '/receiver', builder: (_, _) => const ReceiverScreen()),
+        GoRoute(path: '/land/:id/corners', builder: (_, s) => CornerScreen(landId: s.pathParameters['id']!)),
+        GoRoute(path: '/receiver', builder: (_, s) => ReceiverScreen(next: s.uri.queryParameters['next'])),
         GoRoute(path: '/surveys/:id', builder: (_, s) => SurveyScreen(surveyId: s.pathParameters['id']!)),
-        GoRoute(path: '/', builder: (_, _) => const HomeScreen()),
+        GoRoute(path: '/plans/new', builder: (_, s) => NewPlanScreen(landId: s.uri.queryParameters['land'])),
+        GoRoute(path: '/plans/:id', builder: (_, s) => PlanScreen(planId: s.pathParameters['id']!)),
+        GoRoute(path: '/record-payment', builder: (_, s) => RecordPaymentScreen(allocationId: s.uri.queryParameters['allocation'])),
+        GoRoute(path: '/subscribers/:id', builder: (_, s) => SubscriberScreen(subscriberId: s.pathParameters['id']!)),
       ],
     );

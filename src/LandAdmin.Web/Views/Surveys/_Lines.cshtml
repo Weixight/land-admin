@@ -1,0 +1,8 @@
+@model (List<(string Label, double Easting, double Northing)> Corners, List<(string From, string To, double Metres, double Bearing)> Sides)
+@{
+    string Dms(double d) { var m = (int)Math.Round(d * 60) % 21600; return $"{m / 60}°{m % 60:00}'"; }
+}
+<details><summary class="link">Corners and lines</summary>
+    <div class="tablewrap"><table class="lines"><thead><tr><th>Beacon</th><th class="r">Easting</th><th class="r">Northing</th></tr></thead><tbody>@foreach (var c in Model.Corners) { <tr><td>@c.Label</td><td class="r">@c.Easting.ToString("0.000")</td><td class="r">@c.Northing.ToString("0.000")</td></tr> }</tbody></table></div>
+    <div class="tablewrap"><table class="lines"><thead><tr><th>Line</th><th class="r">Bearing</th><th class="r">Length</th></tr></thead><tbody>@foreach (var s in Model.Sides) { <tr><td>@s.From to @s.To</td><td class="r">@Dms(s.Bearing)</td><td class="r">@s.Metres.ToString("#,0.000") m</td></tr> }</tbody></table></div>
+</details>

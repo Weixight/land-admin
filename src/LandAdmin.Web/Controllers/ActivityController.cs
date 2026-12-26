@@ -7,18 +7,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace LandAdmin.Web.Controllers;
 
-/// <summary>The current workspace's audit trail, for its administrators and approvers.</summary>
-[Authorize, Route("activity")]
+/// <summary>The current estate's audit trail.</summary>
+[Authorize, Staff(RoleNames.Approver, RoleNames.Administrator), Route("activity")]
 public sealed class ActivityController(LandAdminApiClient api, ApiSession session) : AppController(api, session)
 {
     [HttpGet("")]
-    public async Task<IActionResult> Index()
-    {
-        if (Session.Workspace is not { } ws || !(Session.HasRole(RoleNames.Administrator) || Session.HasRole(RoleNames.Approver)))
-        {
-            Flash("Only an administrator or approver of this ministry or estate can see its activity log.", error: true);
-            return RedirectToAction("Index", "Home");
-        }
-        return View(new ActivityViewModel { Workspace = ws, Entries = await Api.RecentActivityAsync(200, HttpContext.RequestAborted) });
-    }
+    public async Task<IActionResult> Index() => View(new ActivityViewModel(Session.Workspace!, await Api.RecentActivityAsync(200, Aborted)));
 }

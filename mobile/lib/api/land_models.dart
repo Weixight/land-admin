@@ -4,20 +4,9 @@ library;
 import '../survey/area_units.dart';
 import '../survey/geodesy.dart';
 import '../survey/survey_draft.dart';
+import 'plot_state.dart';
 
 double? _double(Object? v) => (v as num?)?.toDouble();
-
-/// A size of plot that a ministry or estate allots.
-class PlotSize {
-  PlotSize.fromJson(Map<String, dynamic> j)
-      : id = j['id'] as String,
-        name = j['name'] as String,
-        squareMetres = _double(j['squareMetres'])!;
-
-  final String id;
-  final String name;
-  final double squareMetres;
-}
 
 /// An entire parcel, or one allotment inside it.
 class Land {
@@ -33,7 +22,15 @@ class Land {
         allotted = _double(j['allottedSquareMetres']),
         surveyed = _double(j['surveyedSquareMetres']),
         signedSurveyId = j['signedSurveyId'] as String?,
-        allotmentCount = j['allotmentCount'] as int;
+        allotmentCount = j['allotmentCount'] as int,
+        use = j['use'] as String?,
+        planned = _double(j['planSquareMetres']),
+        stated = _double(j['statedSquareMetres']),
+        availability = j['availability'] as String?,
+        allocationId = j['allocationId'] as String?,
+        subscriberName = j['subscriberName'] as String?,
+        standing = j['standing'] as String?,
+        label = j['label'] as String;
 
   final String id;
   final String? parentId;
@@ -51,12 +48,36 @@ class Land {
   final double? surveyed;
   final String? signedSurveyId;
   final int allotmentCount;
+  final String? use;
+
+  /// Square metres from its adopted paper plan, and from its title documents.
+  final double? planned, stated;
+
+  /// Available, Reserved, Allotted or Kept. Null for a whole land.
+  final String? availability;
+  final String? allocationId, subscriberName;
+
+  /// Paying, Overdue or Paid. Null for people who may not see payments.
+  final String? standing;
+
+  /// Its short name on the map, such as A12.
+  final String label;
+
+  bool get isFarm => use == 'Farmland';
+
+  /// The best size known, or 0.
+  double get squareMetres => surveyed ?? planned ?? allotted ?? stated ?? 0;
+
+  PlotState get state => switch (availability) {
+        'Available' => PlotState.available,
+        'Kept' => PlotState.kept,
+        _ => switch (standing) { 'Paying' => PlotState.paying, 'Overdue' => PlotState.overdue, 'Paid' => PlotState.paid, _ => PlotState.held },
+      };
 
   /// For example "2 plots of 60 × 120 ft" or "1.5 acres".
   String get allottedText => '${allottedUnit!.formatQuantity(allottedQuantity!)}${allottedUnit == AreaUnit.plot ? ' of $plotSizeName' : ''}';
 
   bool get isAllotment => parentId != null;
-  String get title => name.isEmpty ? reference : '$reference · $name';
 }
 
 class SurveySummary {

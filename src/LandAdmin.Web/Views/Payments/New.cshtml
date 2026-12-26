@@ -1,0 +1,41 @@
+@model RecordPaymentModel
+@{
+    var f = Model.Form;
+    ViewData["Title"] = "Record a payment";
+    ViewData["Nav"] = "payments";
+    var kin = new[] { "Spouse", "Child", "Parent", "Brother or sister", "Employer", "Company", "Cooperative", "Agent", "Other" };
+}
+<main class="page narrow">
+    <div><h1>Record a payment</h1><p class="mute" style="margin-top: 6px">For money already paid to the company. Nothing is charged here.</p></div>
+    <form asp-action="New" asp-route-id="" method="post" enctype="multipart/form-data" id="pay" style="display: flex; flex-wrap: wrap; gap: 28px 48px">
+        <input type="hidden" name="Id" value="@f.Id" /><input type="hidden" name="ProofId" value="@f.ProofId" /><input type="hidden" name="ProofName" value="@f.ProofName" />
+        <div class="stack" style="flex: 999 1 540px; min-width: 0; gap: 26px">
+            <label class="lab">Payment is for<select name="Allocation" class="inp" required><option value="">Choose the subscriber and land</option>@foreach (var a in Model.Allocations) { <option value="@a.Id" selected="@(a.Id == f.Allocation)" data-name="@a.SubscriberName" data-land="@Display.Parcels(a), @Display.EstateOf(a)" data-price="@FormattableString.Invariant($"{a.Price}")" data-paid="@FormattableString.Invariant($"{a.Paid}")" data-next="@Display.Next(a)">@a.SubscriberName, @Display.Parcels(a), @Display.EstateOf(a)</option> }</select></label>
+            <fieldset class="stack"><legend><h2 style="padding-bottom: 14px">Who paid</h2></legend>
+                <div class="grid2"><label class="choice"><input type="radio" name="Who" value="Self" checked="@(f.Who != "Other")" /><b>The subscriber</b></label><label class="choice"><input type="radio" name="Who" value="Other" checked="@(f.Who == "Other")" /><b>Someone else for them</b></label></div>
+                <div class="grid2" id="other"><label class="lab">Payer’s full name<input name="PayerName" value="@f.PayerName" class="inp" maxlength="200" /></label><label class="lab">Payer’s phone<input name="PayerPhone" value="@f.PayerPhone" class="inp" inputmode="tel" /></label>
+                <label class="lab">Relation to subscriber<select name="Relationship" class="inp">@foreach (var k in kin) { <option selected="@(k == f.Relationship)">@k</option> }</select></label></div></fieldset>
+            <section class="stack"><h2>How it was paid</h2><div class="grid2">
+                <label class="lab">Amount (₦)<input name="Amount" value="@f.Amount" class="inp" inputmode="decimal" data-money required /></label>
+                <label class="lab">Date paid<input name="PaidOn" type="date" value="@f.PaidOn?.ToString("yyyy-MM-dd")" max="@Display.Today.ToString("yyyy-MM-dd")" class="inp" required /></label>
+                <label class="lab">Method<select name="Method" class="inp">@foreach (var (v, t) in Display.Methods) { <option value="@v" selected="@(v == f.Method)">@t</option> }</select></label>
+                <label class="lab"><span>Payment reference <span class="hint" id="needed">as on the slip or alert</span></span><input name="Reference" value="@f.Reference" class="inp" maxlength="100" /></label>
+                <label class="lab">Bank paid from<input name="Bank" value="@f.Bank" class="inp" maxlength="100" /></label>
+                <label class="lab"><span>Paid into <span class="hint">your account</span></span><input name="ReceivedInto" value="@f.ReceivedInto" class="inp" maxlength="200" /></label>
+            </div>
+            <label class="lab"><span>Proof of payment <span class="hint">photo or PDF of the slip, up to 15 MB</span></span><input name="Proof" type="file" accept="image/jpeg,image/png,application/pdf" />@if (f.ProofName is not null) { <span class="hint">@f.ProofName is attached. Choose another only to replace it.</span> }</label>
+            <label class="lab"><span>Note <span class="hint">optional</span></span><input name="Note" value="@f.Note" class="inp" maxlength="1000" /></label></section>
+            @if (Model.Error is not null)
+            {
+                <div class="stack-s"><p class="err" role="alert">@Model.Error</p>
+                    <label class="check"><input type="checkbox" name="AllowRepeatedReference" value="true" checked="@f.AllowRepeatedReference" /><span>This reference covers more than one allocation</span></label>
+                    <label class="check"><input type="checkbox" name="AllowOverpayment" value="true" checked="@f.AllowOverpayment" /><span>They paid more than the balance</span></label></div>
+            }
+            <div class="row"><button type="submit" class="btn">Save payment</button><a class="ghost" asp-action="Index" asp-route-id="">Cancel</a></div>
+        </div>
+        <aside class="box" style="flex: 1 1 280px; align-self: flex-start" id="about" hidden><h2 data-show="name"></h2><div data-show="land"></div><div style="margin-top: 12px"><div class="kv"><span>Agreed price</span><b data-show="price"></b></div><div class="kv"><span>Paid so far</span><b data-show="paid"></b></div><div class="kv"><span>Next payment</span><b data-show="next"></b></div><div class="kv"><span>Balance now</span><b data-show="left"></b></div><div class="kv"><span>Balance after this</span><b data-show="after"></b></div></div></aside>
+    </form>
+</main>
+@section Scripts {
+<script src="~/js/payment.js" asp-append-version="true"></script>
+}

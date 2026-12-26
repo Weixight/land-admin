@@ -28,13 +28,16 @@ public static class DependencyInjection
         services.AddScoped<Membership>();
         services.AddScoped<PlotSizes>();
         services.AddScoped<LandRegister>();
+        services.AddScoped<Boundaries>();
         services.AddScoped<BoundaryChecks>();
+        services.AddScoped<EstateMaps>();
         services.AddScoped<LandSurveys>();
         services.AddScoped<PaperPlans>();
         services.AddScoped<FileStore>();
         services.AddScoped<Subscribers>();
         services.AddScoped<Allocations>();
         services.AddScoped<Payments>();
+        services.AddScoped<MyLand>();
         return services;
     }
 }

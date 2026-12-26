@@ -1,0 +1,23 @@
+@model IReadOnlyList<SurveyRecordDto>
+@{
+    ViewData["Title"] = "Surveys";
+    ViewData["Nav"] = "surveys";
+    var session = ViewData[nameof(ApiSession)] as ApiSession;
+}
+<main class="page">
+    <h1>Surveys</h1>
+    <div class="two" style="gap: 20px">
+        <div class="box stack" style="align-items: flex-start"><h2>From a paper plan</h2><p>Upload a scan or photo, correct the corners, and keep it as a digital boundary.</p>@if (session.CanMeasure()) { <a class="btn" asp-action="NewPlan" asp-route-id="">Digitise a plan</a> }</div>
+        <div class="box stack" style="align-items: flex-start"><h2>With a survey device</h2><p>Measure on the land with the phone app. It connects to a survey device for title-grade corners, or uses the phone’s own GPS for a rough check. The result comes back here for a surveyor to sign.</p></div>
+    </div>
+    <div class="tablewrap"><table style="min-width: 720px"><thead><tr><th>Land</th><th>How it was measured</th><th class="r">Area</th><th>Date</th><th>State</th></tr></thead><tbody>
+    @foreach (var r in Model)
+    {
+        <tr><td><a class="link" asp-action="@(r.Kind == "Plan" ? "Plan" : "Survey")" asp-route-id="@r.Id">@(r.LandName.Length > 0 ? r.LandName : r.LandReference)</a><br /><span class="mute">@r.LandReference</span></td><td>@Display.Record(r)</td><td class="r">@(r.SquareMetres is { } m ? Display.Metres(m) : "")</td><td>@Display.Day(r.AddedAt)</td><td class="b">@Display.RecordState(r)</td></tr>
+    }
+    </tbody></table></div>
+    @if (Model.Count == 0)
+    {
+        <p class="mute">Nothing has been measured or digitised yet.</p>
+    }
+</main>

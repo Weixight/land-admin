@@ -1,0 +1,16 @@
+@model LandForm
+@{
+    ViewData["Title"] = "Add land";
+    ViewData["Nav"] = "estates";
+}
+<main class="page narrow">
+    <div><h1>Add land</h1><p class="mute" style="margin-top: 6px">One whole land, such as an estate or a farm. Its boundary comes next, from a paper plan or a survey.</p></div>
+    <form asp-action="New" method="post" class="stack" style="max-width: 560px">
+        <div asp-validation-summary="ModelOnly" class="err" role="alert"></div>
+        <label class="lab">Name<input name="Name" value="@Model.Name" class="inp" maxlength="200" required /></label>
+        <label class="lab"><span>Short reference <span class="hint">goes in front of plot numbers: PC makes PC-A-001</span></span><input name="Reference" value="@Model.Reference" class="inp" maxlength="40" required /></label>
+        <div class="grid2"><label class="lab"><span>Size on its papers <span class="hint">if you know it</span></span><input name="Size" value="@Model.Size" type="number" step="any" min="0" class="inp" /></label>
+        <label class="lab">Unit<select name="SizeUnit" class="inp">@foreach (var (v, t) in new[] { ("Acre", "Acres"), ("Hectare", "Hectares"), ("SquareMetre", "Square metres") }) { <option value="@v" selected="@(v == Model.SizeUnit)">@t</option> }</select></label></div>
+        <div class="row"><button type="submit" class="btn">Add land</button><a class="ghost" asp-controller="Home" asp-action="Index">Cancel</a></div>
+    </form>
+</main>

@@ -120,7 +120,6 @@ class Tenant {
   final String? parentStateSlug;
 
   bool get isEstate => kind == 'PrivateEstate';
-  String get kindLabel => isEstate ? 'Private estate' : 'State ministry';
 
   factory Tenant.fromJson(Map<String, dynamic> j) => Tenant(
         id: j['id'] as String,
@@ -150,6 +149,9 @@ class Workspace {
 
   bool hasRole(String role) => roles.contains(role);
   bool hasAnyRole(List<String> any) => any.any(roles.contains);
+
+  /// This app is for private estates. A person's other workspaces belong to other apps.
+  bool get isEstateStaff => tenant.isEstate && hasAnyRole(Roles.staff);
 
   factory Workspace.fromJson(Map<String, dynamic> j) => Workspace(
         tenant: Tenant.fromJson(j['tenant'] as Map<String, dynamic>),
@@ -191,13 +193,20 @@ abstract final class Roles {
 
   /// Roles the API lets measure land. The public Surveyor role is not one: an administrator grants Survey officer.
   static const measuresLand = [surveyOfficer, gisOfficer, estateManager, administrator];
-  static const viewsLand = [...measuresLand, approver];
+
+  /// Roles that allot land and record payments, and the owner or director, who also sees them.
+  static const sells = [estateManager, administrator];
+  static const seesSales = [...sells, approver];
+
+  /// Roles that may make a paper plan the land's boundary.
+  static const adoptsPlans = [surveyOfficer, estateManager, administrator];
 
   static String label(String role) => switch (role) {
         landOwner => 'Land owner',
-        surveyOfficer => 'Survey officer',
-        gisOfficer => 'GIS officer',
+        surveyOfficer => 'Surveyor',
+        gisOfficer => 'Mapping officer',
         estateManager => 'Estate manager',
+        approver => 'Owner or director',
         _ => role,
       };
 }

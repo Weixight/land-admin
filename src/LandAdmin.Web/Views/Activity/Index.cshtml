@@ -1,47 +1,11 @@
 @model ActivityViewModel
-@{
-    ViewData["Title"] = "Activity log";
-    ViewData["Nav"] = "activity";
-    var now = DateTimeOffset.UtcNow;
-}
-
-<div class="page-head">
-    <div>
-        <h1>Activity log</h1>
-        <p>The audit trail of @Model.Workspace.Tenant.Name. Entries are append-only: they are never changed or deleted.</p>
-    </div>
-</div>
-
-<div class="card">
-    @if (Model.Entries.Count == 0)
+@{ ViewData["Title"] = "Activity log"; }
+<main class="page narrow">
+    <div><h1>Activity log</h1><p class="mute" style="margin-top: 6px">What has been done in @Model.Workspace.Tenant.Name, newest first. Nothing here can be changed or deleted.</p></div>
+    <div class="tablewrap"><table><thead><tr><th style="width: 22%">When</th><th style="width: 24%">Who</th><th>What</th></tr></thead><tbody>
+    @foreach (var e in Model.Entries)
     {
-        <div class="empty"><i class="bi bi-clock-history"></i>Nothing has happened here yet.</div>
+        <tr><td class="nowrap">@Display.Time(e.CreatedAt)</td><td class="b">@(e.ActorName ?? "The system")</td><td>@Display.Describe(e)</td></tr>
     }
-    else
-    {
-        <div class="table-responsive">
-            <table class="table table-hover align-middle">
-                <thead><tr><th>When</th><th>Who</th><th>What</th><th class="d-none d-lg-table-cell">Record</th></tr></thead>
-                <tbody>
-                @foreach (var e in Model.Entries)
-                {
-                    <tr>
-                        <td class="text-nowrap">
-                            <div class="fw-500">@Display.Ago(e.CreatedAt, now)</div>
-                            <div class="small muted">@e.CreatedAt.ToOffset(TimeSpan.FromHours(1)).ToString("d MMM yyyy, HH:mm") WAT</div>
-                        </td>
-                        <td>
-                            <div class="d-flex align-items-center gap-2">
-                                <span class="avatar" style="width:30px;height:30px;font-size:.75rem">@Display.Initials(e.ActorName ?? "System")</span>
-                                <span>@(e.ActorName ?? "System")</span>
-                            </div>
-                        </td>
-                        <td><i class="bi @Display.ActionIcon(e) text-brand me-1"></i>@Display.Describe(e)</td>
-                        <td class="d-none d-lg-table-cell small muted"><code class="text-body-secondary">@e.Action</code> · @e.EntityType</td>
-                    </tr>
-                }
-                </tbody>
-            </table>
-        </div>
-    }
-</div>
+    </tbody></table></div>
+</main>

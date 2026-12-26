@@ -1,13 +1,17 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 import '../config.dart';
 import '../state/session.dart';
 import '../survey/area_units.dart';
 import '../survey/survey_draft.dart';
 import 'land_models.dart';
+import 'map_models.dart';
 import 'models.dart';
+import 'sales_models.dart';
 
 /// An API call failed. [message] is written for the person using the app.
 class ApiException implements Exception {
@@ -70,14 +74,9 @@ class ApiClient {
     return user;
   }
 
-  // Tenants and workspaces
-  Future<List<Tenant>> tenants() async =>
-      ((await _send('GET', 'api/tenants', authenticated: false)) as List).map((j) => Tenant.fromJson(j as Map<String, dynamic>)).toList();
-
+  // Estates this person works for
   Future<List<Workspace>> workspaces() async =>
       ((await _send('GET', 'api/me/workspaces')) as List).map((j) => Workspace.fromJson(j as Map<String, dynamic>)).toList();
-
-  Future<void> join(String tenantSlug, String role) => _send('POST', 'api/tenant/join', body: {'role': role}, tenant: tenantSlug);
 
   // Administration of the current workspace
   Future<List<Member>> members() async =>
@@ -98,14 +97,95 @@ class ApiClient {
   Future<Land> addLand(String reference, String name) async => Land.fromJson(
       await _send('POST', 'api/tenant/land', body: {'reference': reference, 'name': name}, tenant: _requireTenant()) as Map<String, dynamic>);
 
-  Future<Land> allot(String landId, String reference, String name, double quantity, AreaUnit unit, {String? plotSizeId}) async =>
-      Land.fromJson(await _send('POST', 'api/tenant/land/$landId/allotments',
-          body: {'reference': reference, 'name': name, 'size': {'quantity': quantity, 'unit': unit.apiName}, 'plotSizeId': plotSizeId}, tenant: _requireTenant()) as Map<String, dynamic>);
+  Future<Map<String, dynamic>> mapJson(String landId) async => await _tenant('GET', 'land/$landId/map') as Map<String, dynamic>;
+  Future<Map<String, dynamic>> cornersJson(String landId) async => await _tenant('GET', 'land/$landId/corners') as Map<String, dynamic>;
 
-  /// The sizes this ministry or estate allots, the standard one first. Its administrator sets them on the web.
-  Future<List<PlotSize>> plotSizes() async =>
-      [for (final p in await _send('GET', 'api/tenant/plot-sizes', tenant: _requireTenant()) as List) PlotSize.fromJson(p as Map<String, dynamic>)];
+  /// Shows an exact size cut from the open part of a land, without keeping it.
+  Future<CutPreview> previewCut(String landId, double quantity, AreaUnit unit) async =>
+      CutPreview.fromJson(await _tenant('POST', 'land/$landId/cut/preview', _cut(quantity, unit, null)) as Map<String, dynamic>);
 
+  Future<Land> cut(String landId, double quantity, AreaUnit unit, String? usedFor) async =>
+      Land.fromJson(await _tenant('POST', 'land/$landId/cut', _cut(quantity, unit, usedFor)) as Map<String, dynamic>);
+
+  static Map<String, dynamic> _cut(double quantity, AreaUnit unit, String? usedFor) =>
+      {'size': {'quantity': quantity, 'unit': unit.apiName}, 'use': 'Farmland', 'name': usedFor};
+
+  Future<List<SurveyRecord>> surveyRecords() async => _all(await _tenant('GET', 'survey-records'), SurveyRecord.fromJson);
+
+  // Paper plans
+  /// Uploads a photo and returns the file's id.
+  Future<String> upload(Uint8List bytes, String name) async {
+    final type = name.toLowerCase().endsWith('.png') ? 'png' : 'jpeg';
+    return (await _send('POST', 'api/tenant/files', file: (bytes: bytes, name: name, type: type), tenant: _requireTenant()) as Map)['id'] as String;
+  }
+
+  Future<PaperPlan> importPlan(String landId, String fileId) async => PaperPlan.fromJson(await _tenant('POST', 'land/$landId/plans', {'fileId': fileId}) as Map<String, dynamic>);
+  Future<PaperPlan> plan(String id) async => PaperPlan.fromJson(await _tenant('GET', 'plans/$id') as Map<String, dynamic>);
+  Future<Uint8List> planFile(String id) async => await _send('GET', 'api/tenant/plans/$id/file', tenant: _requireTenant(), raw: true) as Uint8List;
+  Future<PaperPlan> previewPlan(String id, Map<String, dynamic> boundary) async =>
+      PaperPlan.fromJson(await _tenant('POST', 'plans/$id/boundary/preview', boundary) as Map<String, dynamic>);
+  Future<PaperPlan> savePlan(String id, Map<String, dynamic> boundary) async => PaperPlan.fromJson(await _tenant('PUT', 'plans/$id/boundary', boundary) as Map<String, dynamic>);
+
+  /// What is printed on the plan. [stated] is the area, to compare with the one worked out.
+  Future<void> describePlan(PaperPlan plan, {required double? stated, required AreaUnit unit}) => _tenant('PUT', 'plans/${plan.id}/title', {
+        'planNumber': plan.planNumber,
+        'surveyorName': plan.surveyorName,
+        'surveyedOn': plan.surveyedOn,
+        'statedArea': stated == null ? null : {'quantity': stated, 'unit': unit.apiName},
+      });
+
+  Future<void> adoptPlan(String id) => _tenant('POST', 'plans/$id/adopt');
+
+  // Subscribers, allocations and payments
+  Future<SalesSummary> salesSummary(String landId) async => SalesSummary.fromJson(await _tenant('GET', 'sales/summary?landId=$landId') as Map<String, dynamic>);
+
+  Future<List<Subscriber>> subscribers({String search = '', int take = 50}) async =>
+      _all(await _tenant('GET', 'subscribers?take=$take&search=${Uri.encodeQueryComponent(search)}'), Subscriber.fromJson);
+
+  Future<(Subscriber, List<Allocation>)> subscriber(String id) async {
+    final j = await _tenant('GET', 'subscribers/$id') as Map<String, dynamic>;
+    return (Subscriber.fromJson(j['subscriber'] as Map<String, dynamic>), _all(j['allocations'], Allocation.fromJson));
+  }
+
+  Future<Subscriber> addSubscriber({required String name, required String phone, required bool isCompany, String? kinName, String? kinPhone}) async =>
+      Subscriber.fromJson(await _tenant('POST', 'subscribers',
+          {'kind': isCompany ? 'Organisation' : 'Individual', 'name': name, 'phone': phone, 'nextOfKinName': kinName, 'nextOfKinPhone': kinPhone}) as Map<String, dynamic>);
+
+  Future<List<Allocation>> allocations() async => _all(await _tenant('GET', 'allocations?take=200'), Allocation.fromJson);
+
+  Future<(Allocation, List<Payment>)> allocation(String id) async {
+    final j = await _tenant('GET', 'allocations/$id') as Map<String, dynamic>;
+    return (Allocation.fromJson(j['allocation'] as Map<String, dynamic>), _all(j['payments'], Payment.fromJson));
+  }
+
+  /// Reserves land. With [months], the rest of the price is paid monthly after [firstPayment].
+  Future<Allocation> allocate({required String subscriberId, required String landId, required double price, int months = 0, double? firstPayment}) async =>
+      Allocation.fromJson(await _tenant('POST', 'allocations', {
+        'subscriberId': subscriberId,
+        'parcels': [{'landId': landId, 'price': price}],
+        'months': months,
+        'firstPayment': months == 0 ? null : firstPayment,
+      }) as Map<String, dynamic>);
+
+  /// Allots reserved land. [despiteBalance] is staff saying yes to land that isn't fully paid for.
+  Future<void> confirmAllocation(String id, {required bool despiteBalance}) => _tenant('POST', 'allocations/$id/allot', {'despiteBalance': despiteBalance});
+
+  Future<List<Payment>> payments({String search = '', int take = 50}) async =>
+      _all(await _tenant('GET', 'payments?take=$take&search=${Uri.encodeQueryComponent(search)}'), Payment.fromJson);
+
+  Future<Payment> recordPayment(String allocationId, Map<String, dynamic> payment) async =>
+      Payment.fromJson(await _tenant('POST', 'allocations/$allocationId/payments', payment) as Map<String, dynamic>);
+
+  /// The signed-in subscriber's own land, in every estate that has their confirmed number.
+  Future<List<({String estate, List<MyAllocation> land})>> myLand() async => [
+        for (final t in _all(await _send('GET', 'api/me/estates'), Tenant.fromJson))
+          (
+            estate: t.name,
+            land: _all((await _send('GET', 'api/tenant/my-land', tenant: t.slug) as Map<String, dynamic>)['allocations'], MyAllocation.fromJson),
+          ),
+      ];
+
+  // Surveys
   Future<Survey> submitSurvey(String landId, SurveyDraft draft) async =>
       Survey.fromJson(await _send('POST', 'api/tenant/land/$landId/surveys', body: draft.toJson(), tenant: _requireTenant()) as Map<String, dynamic>);
 
@@ -119,16 +199,26 @@ class ApiClient {
   Future<Survey> returnSurvey(String id, String remarks) async =>
       Survey.fromJson(await _send('POST', 'api/tenant/surveys/$id/return', body: {'remarks': remarks}, tenant: _requireTenant()) as Map<String, dynamic>);
 
+  static List<T> _all<T>(Object? json, T Function(Map<String, dynamic>) of) => [for (final j in json as List) of(j as Map<String, dynamic>)];
+
+  Future<dynamic> _tenant(String method, String path, [Object? body]) => _send(method, 'api/tenant/$path', body: body, tenant: _requireTenant());
+
   String _requireTenant() => _session.workspace?.tenant.slug ?? (throw StateError('Choose a workspace first.'));
 
   Future<dynamic> _send(String method, String path,
-      {Object? body, bool authenticated = true, String? tenant, bool retried = false}) async {
-    final request = http.Request(method, _base.resolve(path));
-    request.headers['Accept'] = 'application/json';
-    if (body != null) {
-      request.headers['Content-Type'] = 'application/json';
-      request.body = jsonEncode(body);
+      {Object? body, ({Uint8List bytes, String name, String type})? file, bool authenticated = true, String? tenant, bool raw = false, bool retried = false}) async {
+    final http.BaseRequest request;
+    if (file != null) {
+      request = http.MultipartRequest(method, _base.resolve(path))
+        ..files.add(http.MultipartFile.fromBytes('file', file.bytes, filename: file.name, contentType: MediaType('image', file.type)));
+    } else {
+      final plain = request = http.Request(method, _base.resolve(path));
+      if (body != null) {
+        plain.headers['Content-Type'] = 'application/json';
+        plain.body = jsonEncode(body);
+      }
     }
+    request.headers['Accept'] = 'application/json';
     final auth = _session.auth;
     if (authenticated && auth != null) request.headers['Authorization'] = 'Bearer ${auth.accessToken}';
     if (tenant != null) request.headers[tenantHeader] = tenant;
@@ -137,13 +227,14 @@ class ApiClient {
     try {
       response = await http.Response.fromStream(await _http.send(request));
     } on http.ClientException {
-      throw ApiException(0, 'No connection to the land administration service. Check your internet and try again.');
+      throw ApiException(0, 'No connection to the estate\'s service. Check your internet and try again.');
     }
 
     if (response.statusCode == 401 && authenticated && !retried && await _tryRefresh()) {
-      return _send(method, path, body: body, authenticated: authenticated, tenant: tenant, retried: true);
+      return _send(method, path, body: body, file: file, authenticated: authenticated, tenant: tenant, raw: raw, retried: true);
     }
     if (response.statusCode >= 400) throw _toException(response);
+    if (raw) return response.bodyBytes;
     if (response.bodyBytes.isEmpty) return null;
     return _decode(response);
   }

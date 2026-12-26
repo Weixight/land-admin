@@ -101,7 +101,7 @@ public sealed class ApiCollection : ICollectionFixture<ApiFactory>
     public const string Name = "api";
 }
 
-internal static class HttpExtensions
+public static class HttpExtensions
 {
     public static async Task<T> ReadAsync<T>(this HttpResponseMessage res)
     {

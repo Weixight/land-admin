@@ -10,6 +10,7 @@ import 'survey/field_store.dart';
 import 'survey/phone_gps.dart';
 import 'survey/survey_equipment.dart';
 import 'theme.dart';
+import 'widgets/photo.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,12 +21,13 @@ Future<void> main() async {
 }
 
 class LandAdminApp extends StatefulWidget {
-  const LandAdminApp({super.key, required this.session, required this.storage, this.httpClient, this.phoneGps = const PhoneGps()});
+  const LandAdminApp({super.key, required this.session, required this.storage, this.httpClient, this.phoneGps = const PhoneGps(), this.photos = const PhotoPicker()});
 
   final Session session;
   final SessionStorage storage;
   final http.Client? httpClient;
   final PhoneGps phoneGps;
+  final PhotoPicker photos;
 
   @override
   State<LandAdminApp> createState() => _LandAdminAppState();
@@ -52,16 +54,9 @@ class _LandAdminAppState extends State<LandAdminApp> {
         ChangeNotifierProvider.value(value: _equipment),
         Provider.value(value: _field),
         Provider.value(value: widget.phoneGps),
+        Provider.value(value: widget.photos),
       ],
-      child: Consumer<Session>(
-        builder: (context, session, _) => MaterialApp.router(
-          title: session.workspace?.tenant.branding.appName ?? 'Land Admin',
-          debugShowCheckedModeBanner: false,
-          // A tenant changes only the primary colour.
-          theme: buildTheme(parseHexColor(session.workspace?.tenant.branding.primaryColor)),
-          routerConfig: _router,
-        ),
-      ),
+      child: MaterialApp.router(title: 'Land Admin', debugShowCheckedModeBanner: false, theme: buildTheme(), routerConfig: _router),
     );
   }
 }

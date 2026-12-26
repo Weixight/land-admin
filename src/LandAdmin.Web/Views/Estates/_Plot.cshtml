@@ -1,0 +1,55 @@
+@model PlotModel
+@{
+    var session = ViewData[nameof(ApiSession)] as ApiSession;
+    var land = Model.Land;
+    var state = Display.State(land);
+}
+<div class="between" data-selected="@land.Id" data-together="@string.Join(' ', Model.Held?.Allocation.Parcels.Select(p => p.LandId) ?? [land.Id])"><h2 style="font-size: 34px">@land.Label</h2><button type="button" class="link" data-close>Close</button></div>
+<div><div class="row"><span class="dot @state"></span><b>@Display.StateText(state)</b><span class="mute">@Display.Size(Display.SizeOf(land))</span></div><div class="mute sm" style="margin-top: 6px">@land.Reference@(land.Name.Length > 0 ? ", " + land.Name : "")</div></div>
+@if (Model.Held is { } held)
+{
+    var a = held.Allocation;
+    <div><div class="meter"><i style="width: @(FormattableString.Invariant($"{Math.Clamp(a.Price == 0 ? 100 : a.Paid / a.Price * 100, 0, 100):0.#}"))%"></i></div>
+        <div class="between" style="margin-top: 8px"><span><b>@Display.Naira(a.Paid)</b> paid</span><span><b>@Display.Naira(Math.Max(0, a.Balance))</b> left</span></div></div>
+    <div>
+        <div class="kv"><span>Subscriber</span><a class="link" asp-controller="Subscribers" asp-action="Index" asp-route-id="@a.SubscriberId" asp-route-allocation="@a.Id">@a.SubscriberName</a></div>
+        @if (a.Parcels.Count > 1)
+        {
+            <div class="kv"><span>Land held together</span><b>@Display.Parcels(a)</b></div>
+        }
+        <div class="kv"><span>State</span><b>@(a.Status == "Allotted" ? "Allotted" : "Reserved until paid")</b></div>
+        <div class="kv"><span>Agreed price</span><b>@Display.Naira(a.Price)</b></div>
+        <div class="kv"><span>Payment plan</span><b>@Display.Plan(a)</b></div>
+        <div class="kv"><span>Next payment</span><b>@Display.Next(a)</b></div>
+        <div class="kv"><span>Boundary</span><b>@Display.Measured(land)</b></div>
+    </div>
+    <div><h3>Payments</h3>
+    @foreach (var p in held.Payments.Where(p => p.VoidedAt is null).Take(3))
+    {
+        <a class="rowbtn" asp-controller="Payments" asp-action="Index" asp-route-id="@p.Id"><span>@(p.Reference ?? Display.Method(p.Method))<br /><span class="mute">@Display.Day(p.PaidOn), @p.Payer.Name</span></span><b>@Display.Naira(p.Amount)</b></a>
+    }
+    @if (held.Payments.Count == 0)
+    {
+        <p class="mute">Nothing recorded yet.</p>
+    }
+    </div>
+    <div class="row">
+        @if (a.Balance > 0 && session.CanSell())
+        {
+            <a class="btn grow" asp-controller="Payments" asp-action="New" asp-route-allocation="@a.Id" asp-route-id="">Record payment</a>
+        }
+        <a class="ghost grow" asp-controller="Allocations" asp-action="Show" asp-route-id="@a.Id">@(a.Status == "Allotted" ? "Allocation letter" : "Letter and allotment")</a>
+    </div>
+}
+else if (state == "free")
+{
+    <p>Nobody holds this land yet.</p>
+    @if (session.CanSell())
+    {
+        <a class="btn" asp-controller="Allocations" asp-action="Allot" asp-route-estate="@land.ParentId" asp-route-plot="@land.Id" asp-route-id="">Allot @land.Label</a>
+    }
+}
+else
+{
+    <div>@if (land.SubscriberName is not null) { <div class="kv"><span>Held by</span><b>@land.SubscriberName</b></div> }<div class="kv"><span>Boundary</span><b>@Display.Measured(land)</b></div></div>
+}

@@ -6,12 +6,14 @@ using LandAdmin.Application.Common.Tenancy;
 using LandAdmin.Contracts;
 using LandAdmin.Domain.Land;
 using LandAdmin.Domain.Sales;
+using LandAdmin.Domain.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 namespace LandAdmin.Application.Land;
 
 /// <summary>The lands a ministry or estate holds, and the allotments made from them.</summary>
-public sealed class LandRegister(IApplicationDbContext db, ITenantContext tenant, IIdentityService identity, PlotSizes plotSizes, AuditLog audit)
+public sealed class LandRegister(IApplicationDbContext db, ITenantContext tenant, IIdentityService identity, PlotSizes plotSizes, ICurrentUser current,
+    AuditLog audit, TimeProvider clock)
 {
     public const int MaxSetOutAtOnce = 1000;
 
@@ -125,29 +127,34 @@ public sealed class LandRegister(IApplicationDbContext db, ITenantContext tenant
     private static string Describe(double quantity, AreaUnit unit, PlotSize plot) =>
         $"{quantity:0.####} {unit}{(unit == AreaUnit.Plot ? $" of {plot.Name}" : "")}";
 
-    private async Task<Result<(AreaUnit Unit, PlotSize Plot, LandUse? Use)>> PlanPieceAsync(LandSizeDto? size, Guid? plotSizeId, string? use, CancellationToken ct)
+    internal async Task<Result<(AreaUnit Unit, PlotSize Plot, LandUse? Use)>> PlanPieceAsync(LandSizeDto? size, Guid? plotSizeId, string? use, CancellationToken ct)
     {
         if (!LandSizes.TryParse(size, out var unit)) return Error.Validation("size", "Give a size of more than zero in plots, acres, hectares or square metres.");
-        LandUse? parsed = null;
-        if (use.Clean() is { } text)
-        {
-            if (!Enum.TryParse<LandUse>(text, ignoreCase: true, out var known) || !Enum.IsDefined(known))
-                return Error.Validation("use", $"Choose one of these uses: {string.Join(", ", Enum.GetNames<LandUse>())}.");
-            parsed = known;
-        }
+        if (!TryUse(use, out var parsed)) return UnknownUse();
         var here = await plotSizes.CurrentAsync(ct);
         var plot = here.PlotSizes.FirstOrDefault(p => p.Id == (plotSizeId ?? here.StandardPlotSizeId));
         if (plot is null) return Error.Validation("plotSizeId", "That plot size is no longer offered here. Refresh and choose again.");
         return (unit, plot, parsed);
     }
 
+    internal static bool TryUse(string? text, out LandUse? use)
+    {
+        use = null;
+        if (text.Clean() is not { } given) return true;
+        if (!Enum.TryParse<LandUse>(given, ignoreCase: true, out var known) || !Enum.IsDefined(known)) return false;
+        use = known;
+        return true;
+    }
+
+    internal static Error UnknownUse() => Error.Validation("use", $"Choose one of these uses: {string.Join(", ", Enum.GetNames<LandUse>())}.");
+
     /// <summary>Whether the whole land still has room. Nothing to check while its size is unknown.</summary>
-    private async Task<Error?> RoomProblemAsync(LandUnit parent, double needed, string what, CancellationToken ct) =>
+    internal async Task<Error?> RoomProblemAsync(LandUnit parent, double needed, string what, CancellationToken ct) =>
         (await GetAsync(parent.Id, ct)).Value!.RemainingSquareMetres is { } left && needed > left + 0.01
             ? Error.Conflict($"Only {Math.Max(0, left):#,0} m² of {parent.Reference} is left. {what} {needed:#,0} m².")
             : null;
 
-    private async Task<Error?> SaveAsync(CancellationToken ct)
+    internal async Task<Error?> SaveAsync(CancellationToken ct)
     {
         try
         {
@@ -177,15 +184,24 @@ public sealed class LandRegister(IApplicationDbContext db, ITenantContext tenant
             Surveyed = db.BoundarySurveys.Where(s => s.Id == l.SignedSurveyId).Select(s => (double?)s.SquareMetres).FirstOrDefault(),
             Plan = db.PaperPlans.Where(p => p.Id == l.AdoptedPlanId).Select(p => p.SquareMetres).FirstOrDefault(),
             Holder = db.Allocations.Where(a => a.Id == l.AllocationId)
-                .Select(a => new { a.Status, Name = db.Subscribers.Where(s => s.Id == a.SubscriberId).Select(s => s.Name).First() }).FirstOrDefault(),
+                .Select(a => new
+                {
+                    a.Status, a.Price, a.FirstPayment, a.Months, a.AgreedOn,
+                    Paid = db.Payments.Where(p => p.AllocationId == a.Id && p.VoidedAt == null).Sum(p => p.Amount),
+                    Name = db.Subscribers.Where(s => s.Id == a.SubscriberId).Select(s => s.Name).First(),
+                }).FirstOrDefault(),
             Allotments = db.LandUnits.Count(a => a.ParentId == l.Id),
         }).ToListAsync(ct);
+        // Survey staff see who holds a piece, but not how it is paid for.
+        var seesMoney = current.HasAnyRole(TenantRole.EstateManager, TenantRole.Administrator, TenantRole.Approver);
+        var today = clock.Today();
         return rows.Select(r => new LandDto(r.Land.Id, r.Land.ParentId, r.Land.Kind.ToString(), r.Land.Reference, r.Land.Name,
             r.Land.PlotSizeName ?? standard.Name, r.Land.PlotSquareMetres ?? standard.SquareMetres,
             r.Land.Quantity is { } q ? new LandSizeDto(q, r.Land.Basis.ToString()!) : null,
             r.Land.AllottedSquareMetres, r.Surveyed, r.Land.SignedSurveyId, r.Allotments,
             r.Land.Use?.ToString(), r.Land.Block, r.Land.StatedSquareMetres, r.Plan, r.Land.AdoptedPlanId,
-            r.Land.Kind == LandKind.WholeLand ? null : AvailabilityOf(r.Land.Use, r.Holder?.Status), r.Land.AllocationId, r.Holder?.Name)).ToList();
+            r.Land.Kind == LandKind.WholeLand ? null : AvailabilityOf(r.Land.Use, r.Holder?.Status), r.Land.AllocationId, r.Holder?.Name,
+            seesMoney && r.Holder is { } h ? new PaymentSchedule(h.Price, h.FirstPayment, h.Months, h.AgreedOn).Standing(h.Paid, today).ToString() : null, EstateMaps.LabelOf(r.Land))).ToList();
     }
 
     private static string AvailabilityOf(LandUse? use, AllocationStatus? held) =>

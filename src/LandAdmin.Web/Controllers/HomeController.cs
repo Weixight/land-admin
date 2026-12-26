@@ -9,30 +9,24 @@ namespace LandAdmin.Web.Controllers;
 
 public sealed class HomeController(LandAdminApiClient api, ApiSession session) : AppController(api, session)
 {
-    /// <summary>Signed out: the landing page. Signed in: the dashboard for the current workspace.</summary>
+    /// <summary>Staff see their estate's land. A subscriber sees their own.</summary>
+    [Authorize]
     public async Task<IActionResult> Index()
     {
-        var ct = HttpContext.RequestAborted;
-        var tenants = await Api.TenantsAsync(ct: ct);
-        if (User.Identity?.IsAuthenticated != true || !Session.IsSignedIn) return View("Landing", tenants);
-
-        var isAdmin = Session.HasRole(RoleNames.Administrator);
-        var canAudit = isAdmin || Session.HasRole(RoleNames.Approver);
-
-        return View(new HomeViewModel
+        if (Session.Workspace is null)
         {
-            User = Session.Auth!.User,
-            Workspaces = Workspaces,
-            Current = Session.Workspace,
-            OtherTenants = tenants.Where(t => Workspaces.All(w => w.Tenant.Id != t.Id)).ToList(),
-            MemberCount = isAdmin ? (await Api.MembersAsync(ct)).Count : null,
-            RecentActivity = canAudit ? await Api.RecentActivityAsync(6, ct) : null,
-        });
-    }
+            TempData.Keep();
+            return RedirectToAction("Index", "MyLand");
+        }
 
-    [Authorize]
-    public async Task<IActionResult> Directory() =>
-        View(new DirectoryViewModel { Tenants = await Api.TenantsAsync(ct: HttpContext.RequestAborted), Workspaces = Workspaces });
+        var details = await Task.WhenAll((await Api.LandsAsync(Aborted)).Select(async l =>
+        {
+            var (detail, map) = (Api.LandAsync(l.Id, Aborted), Api.MapAsync(l.Id, Aborted));
+            return new EstateCard(await detail, MapData.Of(await map, (await detail).Allotments));
+        }));
+        var sees = Session.SeesSales();
+        return View(new EstatesModel(details, sees ? await Api.SalesSummaryAsync(ct: Aborted) : null, sees ? await Api.PaymentsAsync(take: 6, ct: Aborted) : []));
+    }
 
     [Authorize, HttpPost]
     public IActionResult Select(string slug)
@@ -41,15 +35,19 @@ public sealed class HomeController(LandAdminApiClient api, ApiSession session) :
         return RedirectToAction(nameof(Index));
     }
 
-    [Authorize, HttpPost]
-    public async Task<IActionResult> Join(string slug)
-    {
-        await Api.JoinAsync(slug, RoleNames.Citizen, HttpContext.RequestAborted);
-        WorkspaceCookie.Write(HttpContext, slug);
-        Flash("You have joined. You can now search its land, apply and pay.");
-        return RedirectToAction(nameof(Index));
-    }
-
     [AllowAnonymous]
     public IActionResult Error() => View();
+}
+
+/// <summary>A subscriber's own land, in every estate that has their confirmed phone number.</summary>
+[Authorize, Route("my-land")]
+public sealed class MyLandController(LandAdminApiClient api, ApiSession session) : AppController(api, session)
+{
+    [HttpGet("")]
+    public async Task<IActionResult> Index()
+    {
+        var estates = await Task.WhenAll((await Api.MyEstatesAsync(Aborted)).Select(async t => (Estate: t, Land: await Api.MyLandAsync(t.Slug, Aborted))));
+        ViewData["Nav"] = "mine";
+        return View(estates);
+    }
 }

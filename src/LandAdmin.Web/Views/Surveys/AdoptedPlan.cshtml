@@ -1,0 +1,28 @@
+@model PlanDto
+@{
+    var land = (LandDto)ViewData["Land"]!;
+    var session = ViewData[nameof(ApiSession)] as ApiSession;
+    ViewData["Title"] = "Plan of " + Display.NameOf(land);
+    ViewData["Nav"] = "surveys";
+    var map = new MapData(Model.Corners.Select(c => new[] { c.Easting, c.Northing }).ToList(), []);
+}
+<main class="split">
+    <section class="stage"><div class="map" id="map" data-label="Boundary from the paper plan"></div></section>
+    <aside class="side wide">
+        <div><h1>Plan of @Display.NameOf(land)</h1><p class="mute" style="margin-top: 6px">@(Model.Status == "Adopted" ? $"In use as the boundary since {Display.Day(Model.AdoptedAt!.Value)}, from {Model.AdoptedByName}. Not checked on site." : "Not in use as the boundary yet.")</p></div>
+        <div><div class="kv"><span>Area</span><b>@(Model.SquareMetres is { } m ? $"{Display.Metres(m)}, {Display.Number(m / Display.Acre, 2)} acres" : "Not worked out")</b></div><div class="kv"><span>Area on the paper</span><b>@(Model.StatedSquareMetres is { } st ? Display.Metres(st) : "Not given")</b></div><div class="kv"><span>Plan number</span><b>@(Model.PlanNumber ?? "Not given")</b></div><div class="kv"><span>Surveyor named on it</span><b>@(Model.SurveyorName ?? "Not given")</b></div><div class="kv"><span>Survey date</span><b>@(Model.SurveyedOn is { } d ? Display.Day(d) : "Not given")</b></div><div class="kv"><span>Added</span><b>@Display.Day(Model.ImportedAt), @Model.ImportedByName</b></div></div>
+        @if (Model.Warnings.Count > 0)
+        {
+            <div class="warn"><b>Check against the paper</b><ul>@foreach (var w in Model.Warnings) { <li>@w</li> }</ul></div>
+        }
+        <partial name="_Lines" model="(Model.Corners.Select(c => (c.Label, c.Easting, c.Northing)).ToList(), Model.Sides.Select(s => (s.From, s.To, s.Metres, s.Bearing)).ToList())" />
+        <a class="ghost" asp-action="PlanFile" asp-route-id="@Model.Id" target="_blank" rel="noopener">Open the scan</a>
+        <a class="ghost" asp-controller="Estates" asp-action="Map" asp-route-id="@Model.LandId">Show the land</a>
+        @if (Model.Status == "Adopted" && session.CanAdopt())
+        {
+            <form asp-action="Reopen" asp-route-id="@Model.Id" method="post"><button type="submit" class="link">Reopen it to correct the corners</button></form>
+        }
+    </aside>
+</main>
+<script type="application/json" id="land">@Json.Serialize(map)</script>
+@section Scripts { <script>new LandMap(document.getElementById('map'), landData('land'), { live: true });</script> }

@@ -30,5 +30,8 @@ public interface IApplicationDbContext
     /// <summary>Memberships in every tenant, with the tenant filter lifted. Only for a caller's own rows.</summary>
     IQueryable<TenantMembership> MembershipsInAllTenants { get; }
 
+    /// <summary>Subscribers in every estate, with the tenant filter lifted. Only for finding which estates a caller belongs to.</summary>
+    IQueryable<Subscriber> SubscribersInAllTenants { get; }
+
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 }

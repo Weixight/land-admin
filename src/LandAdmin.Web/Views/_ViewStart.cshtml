@@ -1,4 +1,3 @@
 @{
-    // Signed-in pages use the app shell; everything else uses the public layout. Sign-in pages pick _AuthLayout.
-    Layout = User.Identity?.IsAuthenticated == true ? "_Layout" : "_PublicLayout";
+    Layout = "_Layout";
 }

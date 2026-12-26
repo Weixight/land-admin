@@ -2,157 +2,85 @@
     var session = ViewData[nameof(ApiSession)] as ApiSession;
     var workspace = session?.Workspace;
     var workspaces = ViewData["Workspaces"] as IReadOnlyList<WorkspaceDto> ?? [];
-    var brandColor = workspace?.Tenant.Branding.PrimaryColor ?? "#0B6B3A";
-    var appName = workspace?.Tenant.Branding.AppName ?? "LAND ADMIN";
     var nav = ViewData["Nav"] as string ?? "";
     var user = session?.Auth?.User;
-    var isAdmin = session?.HasRole(RoleNames.Administrator) == true;
-    var canAudit = isAdmin || session?.HasRole(RoleNames.Approver) == true;
-    string Active(string key) => nav == key ? "active" : "";
+    var name = workspace?.Tenant.Name ?? "Land Admin";
+    string? Current(string key) => nav == key ? "page" : null;
 }
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <title>@ViewData["Title"] · @appName</title>
+    <title>@ViewData["Title"] · @name</title>
     <partial name="_Head" />
-    <style>:root { --brand: @brandColor; }</style>
 </head>
 <body>
-<div class="app">
-    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
-        <a class="brand" asp-controller="Home" asp-action="Index">
-            @if (workspace is not null)
-            {
-                <partial name="_Seal" model="workspace.Tenant" view-data='new ViewDataDictionary(ViewData) { ["SealSize"] = "sm" }' />
-            }
-            else
-            {
-                <span class="logo-mark"><i class="bi bi-geo-alt-fill"></i></span>
-            }
-            <span>
-                <span class="brand-name d-block">@appName</span>
-                <span class="brand-sub">Land administration</span>
-            </span>
-        </a>
-
-        @if (workspaces.Count > 0 && workspace is not null)
+<header class="bar">
+    <a class="brand" asp-controller="Home" asp-action="Index"><partial name="_Mark" />@name</a>
+    <nav class="nav" aria-label="Main">
+        @if (workspace is not null)
         {
-            <div class="ws-switch dropdown">
-                <button class="dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Switch workspace">
-                    <i class="bi @Display.KindIcon(workspace.Tenant)"></i>
-                    <span class="min-w-0">
-                        <span class="ws-name d-block text-truncate">@workspace.Tenant.Name</span>
-                        <span class="ws-kind">@Display.Kind(workspace.Tenant)</span>
-                    </span>
-                </button>
-                <div class="dropdown-menu">
-                    <div class="small-caps px-2 py-1">Switch workspace</div>
-                    @foreach (var w in workspaces)
+            <a asp-controller="Home" asp-action="Index" aria-current="@Current("estates")">Estates</a>
+            @if (session.SeesSales())
+            {
+                <a asp-controller="Subscribers" asp-action="Index" asp-route-id="" aria-current="@Current("subscribers")">Subscribers</a>
+                <a asp-controller="Payments" asp-action="Index" asp-route-id="" aria-current="@Current("payments")">Payments</a>
+            }
+            <a asp-controller="Surveys" asp-action="Index" aria-current="@Current("surveys")">Surveys</a>
+        }
+        else if (user is not null)
+        {
+            <a asp-controller="MyLand" asp-action="Index" aria-current="@Current("mine")">My land</a>
+        }
+    </nav>
+    <div class="row">
+        @if (session.CanSell())
+        {
+            <a class="on-plum" asp-controller="Payments" asp-action="New" asp-route-allocation="@ViewData["Allocation"]" asp-route-id="">Record payment</a>
+            <a class="main-btn" asp-controller="Allocations" asp-action="Allot" asp-route-estate="@ViewData["Estate"]" asp-route-id="">Allot land</a>
+        }
+        @if (user is not null)
+        {
+            <details class="menu">
+                <summary aria-label="Account and settings">@Display.Initials(user.FullName)</summary>
+                <div class="menu-list">
+                    <div class="menu-who"><b>@user.FullName</b><br /><span class="sm mute">@user.Email</span></div>
+                    @if (workspaces.Count > 1)
                     {
-                        <form asp-controller="Home" asp-action="Select" method="post" class="m-0">
-                            <input type="hidden" name="slug" value="@w.Tenant.Slug" />
-                            <button type="submit" class="dropdown-item @(w.Tenant.Slug == workspace.Tenant.Slug ? "active" : "")">
-                                <partial name="_Seal" model="w.Tenant" view-data='new ViewDataDictionary(ViewData) { ["SealSize"] = "sm" }' />
-                                <span>
-                                    <span class="d-block fw-500">@w.Tenant.Name</span>
-                                    <span class="small muted">@Display.Kind(w.Tenant)</span>
-                                </span>
-                            </button>
-                        </form>
-                    }
-                </div>
-            </div>
-        }
-
-        <nav class="nav-section">
-            <span class="small-caps">Overview</span>
-            <a class="side-link @Active("home")" asp-controller="Home" asp-action="Index"><i class="bi bi-grid-1x2"></i>Dashboard</a>
-            <a class="side-link @Active("directory")" asp-controller="Home" asp-action="Directory"><i class="bi bi-compass"></i>Ministries and estates</a>
-        </nav>
-
-        <nav class="nav-section" aria-label="Land services (coming next)">
-            <span class="small-caps">Land services</span>
-            <span class="side-link disabled"><i class="bi bi-journal-text"></i>Land records<span class="badge-soon">Soon</span></span>
-            <span class="side-link disabled"><i class="bi bi-map"></i>Maps and plots<span class="badge-soon">Soon</span></span>
-            <span class="side-link disabled"><i class="bi bi-file-earmark-check"></i>Applications<span class="badge-soon">Soon</span></span>
-            <span class="side-link disabled"><i class="bi bi-credit-card"></i>Payments<span class="badge-soon">Soon</span></span>
-            <span class="side-link disabled"><i class="bi bi-crosshair"></i>GPS survey<span class="badge-soon">Soon</span></span>
-        </nav>
-
-        @if (isAdmin || canAudit)
-        {
-            <nav class="nav-section">
-                <span class="small-caps">Administration</span>
-                @if (isAdmin)
-                {
-                    <a class="side-link @Active("team")" asp-controller="Team" asp-action="Index"><i class="bi bi-people"></i>Team and roles</a>
-                    <a class="side-link @Active("plot-sizes")" asp-controller="PlotSizes" asp-action="Index"><i class="bi bi-bounding-box"></i>Plot sizes</a>
-                }
-                @if (canAudit)
-                {
-                    <a class="side-link @Active("activity")" asp-controller="Activity" asp-action="Index"><i class="bi bi-clock-history"></i>Activity log</a>
-                }
-            </nav>
-        }
-
-        <div class="sidebar-foot">
-            <i class="bi bi-shield-check me-1"></i>Every change is recorded in the audit trail.
-        </div>
-    </aside>
-
-    <div class="main">
-        <header class="topbar">
-            <button class="icon-btn mobile-bar" type="button" data-toggle-sidebar aria-controls="sidebar" aria-label="Open menu"><i class="bi bi-list"></i></button>
-            <div class="me-auto min-w-0">
-                <div class="crumb text-truncate">@(workspace?.Tenant.Name ?? "Land administration")</div>
-                <h1 class="page-title text-truncate">@ViewData["Title"]</h1>
-            </div>
-            @if (user is not null)
-            {
-                <div class="dropdown">
-                    <button class="user-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu">
-                        <span class="avatar">@Display.Initials(user.FullName)</span>
-                        <span class="user-meta text-start">
-                            <span class="user-name d-block">@user.FullName</span>
-                            <span class="user-mail">@user.Email</span>
-                        </span>
-                        <i class="bi bi-chevron-down small muted"></i>
-                    </button>
-                    <div class="dropdown-menu dropdown-menu-end shadow-sm border-0 p-2" style="min-width: 240px; border-radius: 12px;">
-                        <div class="px-2 py-2">
-                            <div class="fw-semibold">@user.FullName</div>
-                            <div class="small muted">@user.Email</div>
-                            @if (user.PhoneNumber is not null)
-                            {
-                                <div class="small mt-1">
-                                    <i class="bi @(user.PhoneConfirmed ? "bi-patch-check-fill text-brand" : "bi-exclamation-circle text-warning")"></i>
-                                    @user.PhoneNumber
-                                </div>
-                            }
-                        </div>
-                        <hr class="dropdown-divider" />
-                        @if (user.PhoneNumber is not null && !user.PhoneConfirmed)
+                        foreach (var w in workspaces)
                         {
-                            <a class="dropdown-item rounded-2" asp-controller="Account" asp-action="VerifyPhone"><i class="bi bi-phone me-2"></i>Confirm phone</a>
+                            <form asp-controller="Home" asp-action="Select" asp-route-id="" method="post">
+                                <input type="hidden" name="slug" value="@w.Tenant.Slug" />
+                                <button type="submit" aria-current="@(w.Tenant.Slug == workspace?.Tenant.Slug ? "true" : null)">@w.Tenant.Name</button>
+                            </form>
                         }
-                        <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
-                            <button type="submit" class="dropdown-item rounded-2"><i class="bi bi-box-arrow-right me-2"></i>Sign out</button>
-                        </form>
-                    </div>
+                    }
+                    @if (session.IsAdmin())
+                    {
+                        <a asp-controller="Team" asp-action="Index">Team and roles</a>
+                        <a asp-controller="PlotSizes" asp-action="Index">Plot sizes</a>
+                    }
+                    @if (session.CanVoid())
+                    {
+                        <a asp-controller="Activity" asp-action="Index">Activity log</a>
+                    }
+                    @if (workspace is not null)
+                    {
+                        <a asp-controller="MyLand" asp-action="Index">Land I own</a>
+                    }
+                    @if (user.PhoneNumber is not null && !user.PhoneConfirmed)
+                    {
+                        <a asp-controller="Account" asp-action="VerifyPhone">Confirm your phone number</a>
+                    }
+                    <form asp-controller="Account" asp-action="Logout" asp-route-id="" method="post"><button type="submit">Sign out</button></form>
                 </div>
-            }
-        </header>
-
-        <main class="content">
-            <partial name="_Flash" />
-            @RenderBody()
-        </main>
+            </details>
+        }
     </div>
-</div>
-
-<script src="~/lib/jquery/dist/jquery.min.js"></script>
-<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+</header>
+<partial name="_Flash" />
+@RenderBody()
 <script src="~/js/site.js" asp-append-version="true"></script>
+<script src="~/js/map.js" asp-append-version="true"></script>
 @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

@@ -31,6 +31,15 @@ public static class PlanGrids
         _ => null,
     };
 
+    /// <summary>The WGS 84 grid a GPS position belongs to. Null outside Nigeria's three zones.</summary>
+    public static PlanGrid? ForLongitude(double longitude) => Utm.ZoneOf(longitude) switch
+    {
+        31 => PlanGrid.Wgs84Utm31,
+        32 => PlanGrid.Wgs84Utm32,
+        33 => PlanGrid.Wgs84Utm33,
+        _ => null,
+    };
+
     /// <summary>Whether the position could be in Nigeria on this grid. Catches swapped or mistyped coordinates.</summary>
     public static bool IsPlausible(this PlanGrid grid, PlanePoint p) => grid switch
     {

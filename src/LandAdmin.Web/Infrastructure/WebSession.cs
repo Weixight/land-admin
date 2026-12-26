@@ -67,7 +67,7 @@ public static class WebSession
     }
 }
 
-/// <summary>Remembers which ministry or estate the person is working in.</summary>
+/// <summary>Remembers which estate the person is working in.</summary>
 public static class WorkspaceCookie
 {
     public const string Name = "la_workspace";

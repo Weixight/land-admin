@@ -1,25 +1,27 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 using LandAdmin.Api.Tests;
+using LandAdmin.Contracts;
 
 namespace LandAdmin.Web.Tests;
 
 [Collection(WebCollection.Name)]
 public sealed class WebTests(WebFactory web)
 {
-    [Fact]
-    public async Task Signed_out_visitors_see_the_landing_page_with_the_ministries_and_estates()
-    {
-        var html = await web.Browser().GetStringAsync("/");
-        Assert.Contains("Land services in one place", html);
-        Assert.Contains("Oyo State Ministry of Lands", html);
-        Assert.Contains("Greenfield Estate", html);
-    }
+    private const string Estate = "greenfield-estate";
+    private static int _site;
 
-    [Fact]
-    public async Task Pages_that_need_sign_in_send_visitors_to_sign_in()
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/team")]
+    [InlineData("/payments")]
+    [InlineData("/my-land")]
+    public async Task Pages_that_need_sign_in_send_visitors_to_sign_in(string page)
     {
-        var res = await web.Browser().GetAsync("/team");
-        Assert.Equal("/account/login", res.RequestMessage!.RequestUri!.AbsolutePath);
+        var res = await web.Browser().GetAsync(page);
+        Assert.Equal("/account/login", At(res));
     }
 
     [Fact]
@@ -40,8 +42,8 @@ public sealed class WebTests(WebFactory web)
         res = await browser.SubmitAsync("/account/verify-phone", "/account/verify-phone", new() { ["Code"] = code });
         var html = await res.Content.ReadAsStringAsync();
 
-        Assert.Equal("/", res.RequestMessage!.RequestUri!.AbsolutePath);
-        Assert.Contains("Welcome, Ngozi", html);
+        Assert.Equal("/my-land", At(res));
+        Assert.Contains("No estate has a subscriber with the number", html);
         Assert.Contains("Your phone number is confirmed.", html);
         Assert.DoesNotContain("Confirm your phone number", html);
     }
@@ -60,55 +62,147 @@ public sealed class WebTests(WebFactory web)
     }
 
     [Fact]
-    public async Task An_administrator_switches_workspace_and_grants_a_role_in_that_tenant()
+    public async Task An_administrator_gives_a_role_and_the_activity_log_shows_it()
     {
-        var browser = web.Browser();
-        var res = await browser.SubmitAsync("/account/login", "/account/login", new()
-        {
-            ["Email"] = ApiFactory.AdminEmail,
-            ["Password"] = ApiFactory.AdminPassword,
-        });
-        Assert.Contains("Workspace", await res.Content.ReadAsStringAsync());
-
-        res = await browser.SubmitAsync("/", "/Home/Select", new() { ["slug"] = "greenfield-estate" });
-        var home = await res.Content.ReadAsStringAsync();
-        Assert.Contains("GREENFIELD", home);
-        Assert.Contains("--brand: #1F5F8B", home);
+        var browser = await SignInAsync(ApiFactory.AdminEmail, ApiFactory.AdminPassword);
+        var home = await browser.GetStringAsync("/");
+        Assert.Contains("Greenfield Estate", home);
+        Assert.DoesNotContain("Ministry", home); // this app is for private estates
 
         var (_, staff) = await web.Api.NewUserAsync("Estate Manager");
-        res = await browser.SubmitAsync("/team", "/team/grant", new()
-        {
-            ["Grant.Email"] = staff.User.Email,
-            ["Grant.Role"] = "EstateManager",
-        });
-        var team = await res.Content.ReadAsStringAsync();
-        Assert.Contains("Estate manager granted to", team);
-        Assert.Contains(staff.User.Email, team);
+        var team = await TextAsync(await browser.SubmitAsync("/team", "/team/grant", new() { ["Grant.Email"] = staff.User.Email, ["Grant.Role"] = "EstateManager" }));
+        Assert.Contains($"Estate manager granted to {staff.User.Email}", team);
 
-        // The grant shows on the activity log, named after the administrator who made it.
-        var activity = await browser.GetStringAsync("/activity");
+        var activity = WebUtility.HtmlDecode(await browser.GetStringAsync("/activity"));
         Assert.Contains("Activity log", activity);
-        Assert.Contains("granted the Estate manager role", activity);
+        Assert.Contains("gave someone the Estate manager role", activity);
         Assert.Contains("Platform administrator", activity);
-
-        var directory = await browser.GetStringAsync("/Home/Directory");
-        Assert.Contains("Ministries and estates", directory);
-        Assert.Contains("Oyo State Ministry of Lands", directory);
     }
 
     [Fact]
-    public async Task A_citizen_cannot_open_the_activity_log()
+    public async Task Each_person_opens_only_the_pages_their_role_allows()
     {
-        var browser = web.Browser();
-        var (_, citizen) = await web.Api.NewUserAsync("Plain Citizen");
-        await browser.SubmitAsync("/account/login", "/account/login", new()
+        var (_, someone) = await web.Api.NewUserAsync("Plain Person");
+        var browser = await SignInAsync(someone.User.Email);
+        Assert.Equal("/my-land", At(await browser.GetAsync("/activity")));
+        Assert.Equal("/my-land", At(await browser.GetAsync("/payments")));
+
+        var surveyor = await StaffAsync("SurveyOfficer");
+        var home = await surveyor.GetStringAsync("/");
+        Assert.DoesNotContain("Allot land", home);
+        Assert.DoesNotContain("Payments", home);
+        var refused = await surveyor.GetAsync("/payments");
+        Assert.Equal("/", At(refused));
+        Assert.Contains("Your role in this estate doesn't open that page.", await TextAsync(refused));
+        Assert.Equal("/plans/new", At(await surveyor.GetAsync("/plans/new")));
+
+        var owner = await StaffAsync("Approver");
+        Assert.Equal("/payments", At(await owner.GetAsync("/payments")));
+        Assert.Equal("/", At(await owner.GetAsync("/allot")));
+    }
+
+    [Fact]
+    public async Task Land_goes_from_a_paper_plan_to_a_subscriber_who_sees_it()
+    {
+        var manager = await StaffAsync("EstateManager");
+        var reference = "W" + Guid.NewGuid().ToString("N")[..8];
+
+        // A scan of new land, typed in and saved as its boundary.
+        var res = await PostAsync(manager, "/plans/new", "/plans/new", new() { ["NewName"] = "Test Court", ["NewReference"] = reference }, "Scan");
+        var plan = At(res);
+        Assert.StartsWith("/plans/", plan);
+        Assert.Equal("image/png", (await manager.GetAsync(plan + "/file")).Content.Headers.ContentType!.MediaType);
+        double e = 550_000, n = 1_000_000 + 5_000 * Interlocked.Increment(ref _site);
+        var boundary = new DigitizePlanRequest("Coordinates", "Wgs84Utm31", Corners: [new("P1", e, n), new("P2", e, n + 200), new("P3", e + 250, n + 200), new("P4", e + 250, n)]);
+        Assert.Equal(50_000, (await (await JsonAsync(manager, plan, plan + "/preview", boundary)).ReadAsync<PlanDto>()).SquareMetres!.Value, 1e-3);
+        var saved = await JsonAsync(manager, plan, plan + "/save", new { title = new PlanTitleDto("P/1", "A Surveyor", null, null), boundary, adopt = true });
+        var estate = (await saved.ReadAsync<JsonElement>()).GetProperty("url").GetString()!;
+        Assert.Contains("Test Court", await manager.GetStringAsync(estate));
+
+        // Divided into plots.
+        var layout = new DivideLandRequest(60, 120, 30);
+        var preview = await (await JsonAsync(manager, estate + "/divide", estate + "/divide/preview", layout)).ReadAsync<DividedLandDto>();
+        Assert.True(preview.Plots.Count > 40);
+        var tooSmall = await JsonAsync(manager, estate + "/divide", estate + "/divide/preview", layout with { PlotWidthFeet = 0 });
+        Assert.Equal(HttpStatusCode.BadRequest, tooSmall.StatusCode);
+        var page = await TextAsync(await manager.SubmitAsync(estate + "/divide", estate + "/divide", new() { ["PlotWidthFeet"] = "60", ["PlotDepthFeet"] = "120", ["RoadFeet"] = "30" }));
+        Assert.Contains("The layout is saved.", page);
+
+        // Two plots to a new subscriber, in monthly payments. A mistake keeps what was entered.
+        var land = estate.Split('/')[^1];
+        var admin = (await web.Api.PlatformAdminAsync()).InTenant(Estate);
+        var plots = (await admin.GetFromJsonAsync<LandDetailDto>($"/api/tenant/land/{land}"))!.Allotments;
+        var (_, buyer) = await web.Api.NewUserAsync("Buyer Person");
+        var phone = buyer.User.PhoneNumber!;
+        var form = new Dictionary<string, string>
         {
-            ["Email"] = citizen.User.Email,
-            ["Password"] = "Password123",
-        });
-        var res = await browser.GetAsync("/activity");
-        Assert.Equal("/", res.RequestMessage!.RequestUri!.AbsolutePath);
-        Assert.DoesNotContain("Activity log</h1>", await res.Content.ReadAsStringAsync());
+            ["Estate"] = land, ["By"] = "Plots", ["Plots[0]"] = plots[0].Id.ToString(), ["Plots[1]"] = plots[1].Id.ToString(), ["Kind"] = "Individual", ["Name"] = "Buyer Person",
+            ["Phone"] = phone, ["Price"] = "", ["Pay"] = "Monthly", ["FirstPayment"] = "1,000,000", ["Months"] = "10",
+        };
+        var again = await TextAsync(await manager.SubmitAsync("/allot?estate=" + land, "/allot", form));
+        Assert.Contains("Enter the agreed price.", again);
+        Assert.Contains("Buyer Person", again);
+        form["Price"] = "6,000,001";
+        res = await manager.SubmitAsync("/allot?estate=" + land, "/allot", form);
+        var allocation = At(res);
+        Assert.StartsWith("/allocations/", allocation);
+        var letter = await TextAsync(res);
+        Assert.Contains("Letter of reservation", letter);
+        Assert.Contains("₦6,000,001", letter);
+
+        // It isn't paid for, so allotting it takes a clear yes.
+        var refused = await TextAsync(await manager.SubmitAsync(allocation, allocation + "/confirm", []));
+        Assert.Contains("Letter of reservation", refused);
+        Assert.Contains("Letter of allocation", await TextAsync(await manager.SubmitAsync(allocation, allocation + "/confirm", new() { ["despiteBalance"] = "true" })));
+
+        // Someone else pays part of it, with a receipt.
+        var payFor = "/payments/new?allocation=" + allocation.Split('/')[^1];
+        res = await PostAsync(manager, payFor, "/payments/new", new()
+        {
+            ["Id"] = Guid.CreateVersion7().ToString(), ["Allocation"] = allocation.Split('/')[^1], ["Who"] = "Other", ["PayerName"] = "Payer Person", ["Relationship"] = "Brother",
+            ["Amount"] = "1,000,000", ["PaidOn"] = DateTime.UtcNow.ToString("yyyy-MM-dd"), ["Method"] = "BankTransfer", ["Reference"] = reference,
+        }, "Proof");
+        var payment = At(res);
+        var receipt = await TextAsync(res);
+        Assert.Contains("Recorded ₦1,000,000 from Payer Person.", receipt);
+        Assert.Contains("₦5,000,001", receipt);
+        Assert.Equal("image/png", (await manager.GetAsync(payment + "/proof")).Content.Headers.ContentType!.MediaType);
+
+        // The subscriber sees it once their number is confirmed, and nobody else's.
+        var subscriber = await SignInAsync(buyer.User.Email);
+        Assert.Contains("Confirm your phone number", await subscriber.GetStringAsync("/my-land"));
+        await subscriber.SubmitAsync("/account/verify-phone", "/account/verify-phone", new() { ["Code"] = web.Api.Sms.LastCodeFor(phone) });
+        var mine = WebUtility.HtmlDecode(await subscriber.GetStringAsync("/my-land"));
+        Assert.Contains("Test Court", mine);
+        Assert.Contains("₦5,000,001", mine);
+        Assert.Contains(reference, mine);
+
+        // Only the owner's side can cancel a payment.
+        Assert.Equal("/", At(await manager.SubmitAsync("/payments", payment + "/cancel", new() { ["reason"] = "Wrong" })));
+        var owner = await StaffAsync("Approver");
+        Assert.Contains("The payment is cancelled.", await TextAsync(await owner.SubmitAsync("/payments", payment + "/cancel", new() { ["reason"] = "Bounced" })));
+        Assert.Contains("Buyer Person", await manager.GetStringAsync("/subscribers?search=" + phone[1..]));
+    }
+
+    [Fact]
+    public async Task A_farm_is_cut_to_the_acre_when_it_is_allotted()
+    {
+        var manager = await StaffAsync("EstateManager");
+        var res = await PostAsync(manager, "/plans/new", "/plans/new", new() { ["NewName"] = "Test Farm", ["NewReference"] = "F" + Guid.NewGuid().ToString("N")[..8] }, "Scan");
+        double e = 580_000, n = 1_000_000 + 5_000 * Interlocked.Increment(ref _site);
+        var boundary = new DigitizePlanRequest("Coordinates", "Wgs84Utm31", Corners: [new(null, e, n), new(null, e, n + 1500), new(null, e + 2000, n + 1500), new(null, e + 2000, n)]);
+        var saved = await JsonAsync(manager, At(res), At(res) + "/save", new { title = new PlanTitleDto(null, null, null, null), boundary, adopt = true });
+        var land = (await saved.ReadAsync<JsonElement>()).GetProperty("url").GetString()!.Split('/')[^1];
+
+        var cut = await (await JsonAsync(manager, "/allot?estate=" + land, "/allot/cut/" + land, new LandSizeDto(300, "Acre"))).ReadAsync<CutPreviewDto>();
+        Assert.Equal(300 * 4046.8564224, cut.SquareMetres, 1.0);
+        var letter = await TextAsync(await manager.SubmitAsync("/allot?estate=" + land, "/allot", new()
+        {
+            ["Estate"] = land, ["By"] = "Area", ["Quantity"] = "300", ["Unit"] = "Acre", ["UsedFor"] = "Oil palm", ["Kind"] = "Organisation", ["Name"] = "Test Cooperative", ["Phone"] = "08091112222",
+            ["Price"] = "255000000", ["Pay"] = "Once", ["AllotNow"] = "true",
+        }));
+        Assert.Contains("300 acres", letter);
+        Assert.Contains("₦255,000,000", letter);
     }
 
     [Fact]
@@ -116,7 +210,6 @@ public sealed class WebTests(WebFactory web)
     {
         var browser = web.Browser();
         await browser.SubmitAsync("/account/login", "/account/login", new() { ["Email"] = ApiFactory.AdminEmail, ["Password"] = ApiFactory.AdminPassword });
-        await browser.SubmitAsync("/", "/Home/Select", new() { ["slug"] = "greenfield-estate" });
         Task<string> Page(HttpResponseMessage r) => r.Content.ReadAsStringAsync();
         static string Decode(string html) => WebUtility.HtmlDecode(html);
 
@@ -135,9 +228,43 @@ public sealed class WebTests(WebFactory web)
         Assert.DoesNotContain($"/plot-sizes/{id}/remove", html);
         html = Decode(await Page(await browser.SubmitAsync("/plot-sizes", "/plot-sizes/add", new() { ["SquareMetres"] = "3" })));
         Assert.Contains("between 50 and 100,000", html);
+    }
 
-        // Another ministry keeps its own list.
-        await browser.SubmitAsync("/", "/Home/Select", new() { ["slug"] = "oyo" });
-        Assert.DoesNotContain("Small plot", await browser.GetStringAsync("/plot-sizes"));
+    private static string At(HttpResponseMessage res) => res.RequestMessage!.RequestUri!.AbsolutePath;
+    private static async Task<string> TextAsync(HttpResponseMessage res) => WebUtility.HtmlDecode(await res.Content.ReadAsStringAsync());
+
+    private async Task<HttpClient> SignInAsync(string email, string password = "Password123")
+    {
+        var browser = web.Browser();
+        await browser.SubmitAsync("/account/login", "/account/login", new() { ["Email"] = email, ["Password"] = password });
+        return browser;
+    }
+
+    private async Task<HttpClient> StaffAsync(string role)
+    {
+        var (_, person) = await web.Api.NewUserAsync("Staff " + role);
+        var admin = (await web.Api.PlatformAdminAsync()).InTenant(Estate);
+        (await admin.PostAsJsonAsync("/api/tenant/members", new GrantRoleRequest(person.User.Email, role))).EnsureSuccessStatusCode();
+        return await SignInAsync(person.User.Email);
+    }
+
+    /// <summary>Sends JSON as the page's script does, with the token in a header.</summary>
+    private static async Task<HttpResponseMessage> JsonAsync(HttpClient browser, string page, string action, object body)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, action) { Content = JsonContent.Create(body) };
+        request.Headers.Add("RequestVerificationToken", WebFactory.AntiForgeryToken(await browser.GetStringAsync(page)));
+        request.Headers.Accept.Add(new("application/json"));
+        return await browser.SendAsync(request);
+    }
+
+    /// <summary>Sends a form that has a file on it.</summary>
+    private static async Task<HttpResponseMessage> PostAsync(HttpClient browser, string page, string action, Dictionary<string, string> fields, string file)
+    {
+        var form = new MultipartFormDataContent { { new StringContent(WebFactory.AntiForgeryToken(await browser.GetStringAsync(page))), "__RequestVerificationToken" } };
+        foreach (var (name, value) in fields) form.Add(new StringContent(value), name);
+        var scan = new ByteArrayContent(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
+        scan.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(scan, file, "scan.png");
+        return await browser.PostAsync(action, form);
     }
 }
