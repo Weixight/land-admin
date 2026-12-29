@@ -188,7 +188,7 @@ class MapButton extends StatelessWidget {
         onPressed: onPressed,
         icon: Icon(icon, color: Palette.ink),
         style: IconButton.styleFrom(
-            backgroundColor: Colors.white, minimumSize: const Size(44, 44), side: const BorderSide(color: Palette.border), shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(6)))),
+            backgroundColor: Colors.white, minimumSize: const Size(44, 44), side: const BorderSide(color: Palette.border), shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(10)))),
       );
 }
 
@@ -242,6 +242,7 @@ class _MapPainter extends CustomPainter {
         if (shape(p.corners) case final s when s.getBounds().inflate(_roadMetres * scale).overlaps(screen)) (p, s),
     ];
     if (edge != null) {
+      _trees(canvas, edge, map.boundary, at, screen);
       canvas.drawPath(edge, Paint()..color = Palette.land);
       // The ground between plots is road, so each plot is laid on a wide strip of it that stops at the boundary.
       canvas
@@ -261,7 +262,14 @@ class _MapPainter extends CustomPainter {
       if (p.state == PlotState.overdue && !faded) paintStripes(canvas, s, math.max(5, math.sqrt(math.min(p.area, 4000)) * scale / 5));
       canvas.drawPath(s, line(const Color(0xFF5B4B63).withValues(alpha: faded ? 0.3 : 1), 1));
     }
-    if (edge != null) canvas.drawPath(edge, line(Palette.red, 3));
+    if (edge != null) {
+      canvas.drawPath(edge, line(Palette.red, 3));
+      for (final p in map.boundary) {
+        canvas
+          ..drawCircle(at(p), 5, Paint()..color = Colors.white)
+          ..drawCircle(at(p), 5, line(Palette.red, 2));
+      }
+    }
     for (final (p, s) in shown) {
       if (map.selected.contains(p.id)) canvas.drawPath(s, line(Palette.red, 4));
     }
@@ -276,6 +284,32 @@ class _MapPainter extends CustomPainter {
     }
     _north(canvas, Offset(size.width - 20, live ? 68 : 12));
     if (live) _bar(canvas, size);
+  }
+
+  /// Trees around the land. They are only decoration, so they stand in the same places every time and never on the land.
+  void _trees(Canvas canvas, Path edge, List<PlanePoint> boundary, Offset Function(PlanePoint) at, Rect screen) {
+    final e = boundary.map((p) => p.east), n = boundary.map((p) => p.north);
+    final (west, south) = (e.reduce(math.min), n.reduce(math.min));
+    final (w, h) = (e.reduce(math.max) - west, n.reduce(math.max) - south);
+    final size = math.max(w, h) / 80;
+    var seed = 7;
+    double next() => (seed = seed * 16807 % 2147483647) / 2147483647;
+    Paint fill(int c) => Paint()..color = Color(c);
+    final (shade, leaf, light) = (fill(0x382C4214), fill(0xFF6B9447), fill(0xFF86AF5E));
+    for (var i = 0, planted = 0; i < 600 && planted < 110; i++) {
+      final p = PlanePoint(west + w * (next() * 2.4 - 0.7), south + h * (next() * 2.4 - 0.7)), r = size * (0.7 + next() * 0.8);
+      // In groves rather than spread evenly.
+      if (math.sin(p.east / (12 * size)) + math.cos(p.north / (10 * size)) < -0.2) continue;
+      final clear = [(0.0, 0.0), (2 * r, 0.0), (-2 * r, 0.0), (0.0, 2 * r), (0.0, -2 * r)].every((d) => !_contains(boundary, PlanePoint(p.east + d.$1, p.north + d.$2)));
+      if (!clear) continue;
+      planted++;
+      final c = at(p), s = r * scale;
+      if (!screen.inflate(s * 2).contains(c)) continue;
+      canvas
+        ..drawCircle(c + Offset(s * 0.35, s * 0.4), s, shade)
+        ..drawCircle(c, s, leaf)
+        ..drawCircle(c - Offset(s * 0.25, s * 0.28), s * 0.55, light);
+    }
   }
 
   void _label(Canvas canvas, MapPlot p, Offset centre) {

@@ -45,7 +45,7 @@
                     <section class="card pad"><h3>Payments recorded</h3>
                     @foreach (var p in x.Payments)
                     {
-                        <div class="kv"><span>@Display.Day(p.PaidOn)<br /><span class="mute">@Display.Method(p.Method)@(p.Reference is null ? "" : ", " + p.Reference)</span></span><b>@Display.Naira(p.Amount)</b></div>
+                        <div class="kv"><span>@Display.Day(p.PaidOn)<br /><span class="mute">@Display.Method(p.Method)@(p.Reference is null ? "" : ", " + p.Reference)</span></span><b class="nowrap">@Display.Naira(p.Amount)</b></div>
                     }
                     @if (x.Payments.Count == 0)
                     {

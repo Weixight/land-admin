@@ -138,7 +138,7 @@ class _CornerScreenState extends State<CornerScreen> {
     final lost = way != null && !fixed && way.metres <= accuracy;
     final course = _walking.course;
     return Scaffold(
-      backgroundColor: here ? Palette.plumSoft : Colors.white,
+      backgroundColor: here ? Palette.plumSoft : Palette.page,
       body: PageBody(
         back: 'Back',
         bottom: here

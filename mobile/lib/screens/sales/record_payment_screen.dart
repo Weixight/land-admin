@@ -140,7 +140,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
         ]),
         Pick('Payment is for',
             value: a?.id, hint: 'Choose the subscriber and land', options: {for (final o in owing) o.id: '${o.subscriberName}, ${parcelNames(o.parcels)}, ${o.parcels.first.estateName}'}, onChanged: (id) => setState(() => _allocationId = id)),
-        if (a != null) Column(children: [Fact('Balance', naira(a.balance < 0 ? 0 : a.balance)), Fact('Next payment', nextPayment(a)), Fact('Left after this', after! < 0 ? '${naira(-after)} too much' : naira(after))]),
+        if (a != null) Panel([Fact('Balance', naira(a.balance < 0 ? 0 : a.balance)), Fact('Next payment', nextPayment(a)), Fact('Left after this', after! < 0 ? '${naira(-after)} too much' : naira(after), last: true)]),
         Choices(value: _self, options: const {true: 'The subscriber paid', false: 'Someone else paid'}, onChanged: (v) => setState(() => _self = v)),
         if (!_self) ...[
           Field('Payer\'s full name', _payer, key: const Key('payer')),

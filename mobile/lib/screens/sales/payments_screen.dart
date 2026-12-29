@@ -78,12 +78,13 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                 _openId = id ?? _openId;
                 await _load();
               },
-              child: const Text('Record payment')),
+              style: FilledButton.styleFrom(backgroundColor: Palette.ochre, foregroundColor: Palette.ink),
+              child: const Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 8, children: [Icon(Icons.add), Flexible(child: Text('Record payment'))])),
         Field('Search payer, land or reference', _search, key: const Key('search'), keyboard: TextInputType.visiblePassword, onChanged: (_) => _soon()),
         Problem(_error),
         if (payments == null && _error == null) const LinearProgressIndicator(),
         if (payments != null)
-          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Panel([
             for (final p in payments) _row(p),
             if (payments.isEmpty) Text(_search.text.trim().isEmpty ? 'No payment is recorded yet.' : 'No payment matches that search.', style: Type.mute),
             if (payments.length >= _take)
@@ -109,11 +110,12 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
           padding: const EdgeInsets.symmetric(vertical: 12),
           decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [
+            Row(spacing: 12, children: [
+              Avatar(p.payer),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(p.payer, style: Type.bold),
-                  Text('${day(p.paidOn)}, ${p.landReferences.join(', ')}', style: Type.mute),
+                  Text('${day(p.paidOn)}\n${p.landReferences.join(', ')}', style: Type.mute),
                   if (p.isCancelled) const Text('Cancelled', style: TextStyle(color: Palette.error, fontWeight: FontWeight.w600)),
                 ]),
               ),
@@ -122,8 +124,8 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
             if (open)
               Container(
                 padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
-                decoration: BoxDecoration(color: Palette.panel, borderRadius: BorderRadius.circular(8)),
-                child: Facts([
+                decoration: BoxDecoration(color: Palette.panel, borderRadius: BorderRadius.circular(12)),
+                child: Facts(bare: true, [
                   ('Method', methodName(p.method)),
                   if (p.bank != null) ('Paid from', p.bank!),
                   ('Reference', p.reference ?? 'None'),

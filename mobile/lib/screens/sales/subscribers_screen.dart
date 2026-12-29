@@ -60,7 +60,7 @@ class _SubscribersScreenState extends State<SubscribersScreen> {
   Widget build(BuildContext context) {
     final people = _people;
     return Scaffold(
-      body: PageBody(onRefresh: _load, children: [
+      body: PageBody(back: 'Everything else', onBack: () => context.go('/more'), onRefresh: _load, children: [
         const Text('Subscribers', style: Type.h1),
         Field('Search by name, phone or plot', _search, key: const Key('search'), keyboard: TextInputType.visiblePassword, onChanged: (_) {
           _wait?.cancel();
@@ -70,9 +70,10 @@ class _SubscribersScreenState extends State<SubscribersScreen> {
         Problem(_error),
         if (people == null && _error == null) const LinearProgressIndicator(),
         if (people != null)
-          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Panel([
             for (final p in people)
               OpenRow(
+                leading: Avatar(p.name),
                 title: p.name,
                 about: p.parcelCount == 0 ? 'No land, ${p.phone}' : '${p.parcelCount} ${p.parcelCount == 1 ? 'piece' : 'pieces'}, ${sizeOf(p.squareMetres)}\n${p.phone}',
                 trailing: p.state == null ? null : StateLabel(p.state!),
@@ -158,7 +159,7 @@ class _SubscriberScreenState extends State<SubscriberScreen> {
         if (p == null)
           _error == null ? const LinearProgressIndicator() : Problem(_error)
         else ...[
-          Text(p.name, style: Type.h1),
+          Row(spacing: 14, children: [Avatar(p.name, size: 56), Expanded(child: Text(p.name, style: Type.h1))]),
           Facts([
             ('Phone', p.phone),
             if (p.email != null) ('Email', p.email!),
@@ -167,14 +168,11 @@ class _SubscriberScreenState extends State<SubscriberScreen> {
           ]),
           if (_land.isEmpty) const Text('They hold no land now.', style: Type.mute),
           for (final a in _land)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: Palette.panel, borderRadius: BorderRadius.circular(8)),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
+            Panel(gap: 10, [
                 Row(spacing: 8, children: [Expanded(child: Text(parcelNames(a.parcels), style: Type.h3)), StateLabel(a.state)]),
                 Text('${a.parcels.first.estateName}, ${sizeOf(a.squareMetres)}. ${a.status}.'),
                 PaidBar(a.share, paid: naira(a.paid), left: naira(a.balance < 0 ? 0 : a.balance)),
-                Facts([('Payment plan', paymentPlan(a)), ('Next payment', nextPayment(a))]),
+                Facts(bare: true, [('Payment plan', paymentPlan(a)), ('Next payment', nextPayment(a))]),
                 if (sells && a.balance > 0)
                   FilledButton(
                       onPressed: () async {
@@ -186,8 +184,7 @@ class _SubscriberScreenState extends State<SubscriberScreen> {
                   Expanded(child: OutlinedButton(onPressed: () => context.go('/land?estate=${a.parcels.first.estateId}&plot=${a.parcels.first.landId}'), child: const Text('Show on the map', textAlign: TextAlign.center))),
                   if (sells && a.status == 'Reserved') Expanded(child: OutlinedButton(key: const Key('allot-reserved'), onPressed: () => _allot(a), child: const Text('Allot it', textAlign: TextAlign.center))),
                 ]),
-              ]),
-            ),
+            ]),
         ],
       ]),
     );

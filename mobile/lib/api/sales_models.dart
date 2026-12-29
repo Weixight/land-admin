@@ -151,3 +151,53 @@ class MyAllocation {
   final EstateMap map;
   final List<({DateTime paidOn, double amount, String method, String? reference})> payments;
 }
+
+/// What waits for someone at the estate. Sales figures are empty for staff who may not see them.
+class WorkWaiting {
+  WorkWaiting.fromJson(Map<String, dynamic> j)
+      : ready = j['readyToAllot'] as int,
+        readyNames = (j['readyNames'] as List).cast<String>(),
+        surveys = j['surveysToSign'] as int,
+        surveyLands = (j['surveyLands'] as List).cast<String>(),
+        overdue = j['overdue'] as int,
+        mostOverdueName = j['mostOverdueName'] as String?,
+        mostOverdue = _money(j['mostOverdueAmount']),
+        plans = [for (final p in (j['plansToFinish'] as List).cast<Map<String, dynamic>>()) (id: p['planId'] as String, land: p['landName'] as String)];
+
+  /// Reserved land that is fully paid for.
+  final int ready;
+  final List<String> readyNames;
+  final int surveys;
+  final List<String> surveyLands;
+  final int overdue;
+  final String? mostOverdueName;
+  final double mostOverdue;
+  final List<({String id, String land})> plans;
+
+  bool get isEmpty => ready + surveys + overdue + plans.length == 0;
+}
+
+/// An allocation that is behind on its payment plan.
+class LateAllocation {
+  LateAllocation.fromJson(Map<String, dynamic> j)
+      : allocation = Allocation.fromJson(j['allocation'] as Map<String, dynamic>),
+        daysLate = j['daysLate'] as int,
+        remindedAt = _date(j['remindedAt']);
+  final Allocation allocation;
+  final int daysLate;
+  final DateTime? remindedAt;
+}
+
+/// The words of a payment reminder.
+class Reminder {
+  Reminder.fromJson(Map<String, dynamic> j)
+      : phone = j['phone'] as String,
+        message = j['message'] as String,
+        canSend = j['canSend'] as bool,
+        remindedAt = _date(j['remindedAt']);
+  final String phone, message;
+
+  /// False until the estate's service is connected to an SMS provider.
+  final bool canSend;
+  final DateTime? remindedAt;
+}

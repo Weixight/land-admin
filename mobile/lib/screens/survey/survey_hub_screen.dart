@@ -98,24 +98,24 @@ class _SurveyHubScreenState extends State<SurveyHubScreen> {
       body: PageBody(onRefresh: _load, gap: 18, children: [
         const Text('Survey', style: Type.h1),
         if (canMeasure) _device(equipment),
-        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('What do you want to measure?', style: Type.h3),
+        Panel([
+          const Text('What do you want to do?', style: Type.h3),
           if (canMeasure) ...[
-            OpenRow(key: const Key('whole'), title: 'The whole estate', about: 'Walk the outer boundary', onTap: _whole),
-            OpenRow(title: 'One subscriber\'s land', about: 'Choose it on the map first', onTap: () => _onTheMap('Measure it')),
+            OpenRow(key: const Key('whole'), leading: const IconTile(Icons.map_outlined, Hue.land), title: 'The whole estate', about: 'Walk the outer boundary', onTap: _whole),
+            OpenRow(leading: const IconTile(Icons.straighten, Hue.land), title: 'One subscriber\'s land', about: 'Choose it on the map first', onTap: () => _onTheMap('Measure it')),
           ],
-        ]),
-        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Other work', style: Type.h3),
-          if (canMeasure) OpenRow(key: const Key('scan'), title: 'Photograph a paper plan', about: 'Turn it into a digital boundary', onTap: () => _open('/plans/new')),
-          OpenRow(title: 'Find a corner', about: 'Walk to the spot and place the beacon', onTap: () => _onTheMap('Find its corners')),
+          OpenRow(leading: const IconTile(Icons.place_outlined, Hue.gold), title: 'Find a corner', about: 'Walk to the spot and place the beacon', onTap: () => _onTheMap('Find its corners')),
+          if (canMeasure)
+            OpenRow(
+                key: const Key('scan'), leading: const IconTile(Icons.photo_camera_outlined, Hue.teal), title: 'Photograph a paper plan', about: 'Turn it into a digital boundary', onTap: () => _open('/plans/new')),
         ]),
         Problem(_error),
         if (open.isNotEmpty)
-          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('To finish', style: Type.h3),
+          Panel([
+            const Text('To check or finish', style: Type.h3),
             for (final r in open)
               OpenRow(
+                leading: r.isPlan ? const IconTile(Icons.description_outlined, Hue.gold) : const IconTile(Icons.verified_user_outlined, Hue.plum),
                 title: r.landName,
                 about: '${r.isPlan ? r.status == 'Imported' ? 'Paper plan, not digital yet' : 'Paper plan, draft boundary' : 'Survey, waiting for a surveyor'}\n'
                     '${day(r.addedAt.toLocal())}${r.squareMetres == null ? '' : ', ${sizeOf(r.squareMetres!)}'}',
@@ -135,8 +135,8 @@ class _SurveyHubScreenState extends State<SurveyHubScreen> {
             : ('No survey device yet', e.lostMessage ?? 'Tap to connect one');
     final ink = e.isReady ? Colors.white : Palette.ink;
     return Material(
-      color: e.isReady ? Palette.plum : Palette.panel,
-      borderRadius: BorderRadius.circular(8),
+      color: e.isReady ? Palette.plum : Colors.white,
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
         key: const Key('device'),
         borderRadius: BorderRadius.circular(8),

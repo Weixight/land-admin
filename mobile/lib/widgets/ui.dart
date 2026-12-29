@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/plot_state.dart';
+import '../format.dart';
 import '../theme.dart';
 import 'estate_map.dart';
 
@@ -27,7 +28,7 @@ class PageBody extends StatelessWidget {
     ];
     final list = ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(20, back == null ? 24 : 6, 20, 24),
+      padding: EdgeInsets.fromLTRB(16, back == null ? 20 : 6, 16, 24),
       itemCount: items.length,
       itemBuilder: (_, i) => items[i],
       separatorBuilder: (_, _) => SizedBox(height: gap),
@@ -38,7 +39,7 @@ class PageBody extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 640),
           child: Column(children: [
             Expanded(child: onRefresh == null ? list : RefreshIndicator(onRefresh: onRefresh!, child: list)),
-            if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), child: bottom),
+            if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: bottom),
           ]),
         ),
       ),
@@ -192,13 +193,14 @@ class StateLabel extends StatelessWidget {
 
 /// A name on the left and its value on the right, over a thin line.
 class Fact extends StatelessWidget {
-  const Fact(this.name, this.value, {super.key});
+  const Fact(this.name, this.value, {super.key, this.last = false});
+  final bool last;
   final String name, value;
 
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
+        decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: Palette.line))),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 16, children: [
           Expanded(flex: 2, child: Text(name)),
           Expanded(flex: 3, child: Text(value, textAlign: TextAlign.right, style: Type.bold.copyWith(fontFeatures: const [FontFeature.tabularFigures()]))),
@@ -208,24 +210,30 @@ class Fact extends StatelessWidget {
 
 /// A titled group of facts.
 class Facts extends StatelessWidget {
-  const Facts(this.rows, {super.key, this.title, this.note});
+  const Facts(this.rows, {super.key, this.title, this.note, this.bare = false});
+
+  /// Without its own card, for when it is already on one.
+  final bool bare;
   final String? title, note;
   final List<(String, String)> rows;
 
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (title != null) Text(title!, style: Type.h3),
-        for (final (name, value) in rows) Fact(name, value),
-        if (note != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(note!, style: Type.small)),
-      ]);
+  Widget build(BuildContext context) {
+    final all = [
+      if (title != null) Text(title!, style: Type.h3),
+      for (final (i, (name, value)) in rows.indexed) Fact(name, value, last: i == rows.length - 1),
+      if (note != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(note!, style: Type.small)),
+    ];
+    return bare ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: all) : Panel(all);
+  }
 }
 
 /// A row that opens something.
 class OpenRow extends StatelessWidget {
-  const OpenRow({super.key, required this.title, this.about, this.trailing, required this.onTap});
+  const OpenRow({super.key, required this.title, this.about, this.leading, this.trailing, required this.onTap});
   final String title;
   final String? about;
-  final Widget? trailing;
+  final Widget? leading, trailing;
   final VoidCallback? onTap;
 
   @override
@@ -236,6 +244,7 @@ class OpenRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Palette.line))),
           child: Row(spacing: 12, children: [
+            ?leading,
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
                 Text(title, style: Type.bold),
@@ -260,10 +269,81 @@ class PaidBar extends StatelessWidget {
         ClipRRect(
           borderRadius: BorderRadius.circular(5),
           child: LinearProgressIndicator(
-              value: share, minHeight: 10, color: onPlum ? Palette.ochre : Palette.plum, backgroundColor: onPlum ? const Color(0xFF7B5A8A) : const Color(0xFFE8E3EA)),
+              value: share, minHeight: 10, color: onPlum ? Palette.ochre : Palette.plum, backgroundColor: onPlum ? Palette.plumLit : const Color(0xFFE8E3EA)),
         ),
         Wrap(alignment: WrapAlignment.spaceBetween, spacing: 12, children: [Text('$paid paid'), Text('$left left')]),
       ]);
+}
+
+/// A white card on the page's soft ground.
+class Panel extends StatelessWidget {
+  const Panel(this.children, {super.key, this.gap = 0, this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 14)});
+  final List<Widget> children;
+  final double gap;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: const [BoxShadow(color: Color(0x143A1F47), blurRadius: 10, offset: Offset(0, 2))],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Padding(padding: padding, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: gap, children: children)),
+        ),
+      );
+}
+
+/// Someone's initials in their colour.
+class Avatar extends StatelessWidget {
+  const Avatar(this.name, {super.key, this.size = 40});
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final hue = Hue.of(name);
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: hue.fill, shape: BoxShape.circle),
+        child: Text(initials(name), textScaler: TextScaler.noScaling, style: TextStyle(color: hue.ink, fontSize: size * 0.36, fontWeight: FontWeight.w700)),
+      ),
+    );
+  }
+}
+
+class IconTile extends StatelessWidget {
+  const IconTile(this.icon, this.hue, {super.key, this.size = 40});
+  final IconData icon;
+  final Hue hue;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: hue.fill, borderRadius: BorderRadius.circular(size * 0.28)),
+        child: Icon(icon, color: hue.ink, size: size * 0.52),
+      );
+}
+
+/// A short label, such as Waiting.
+class Pill extends StatelessWidget {
+  const Pill(this.text, this.hue, {super.key});
+  final String text;
+  final Hue hue;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(color: hue.fill, borderRadius: BorderRadius.circular(99)),
+        child: Text(text, style: TextStyle(color: hue.ink, fontSize: 13, fontWeight: FontWeight.w600)),
+      );
 }
 
 enum Tone { good, warn, bad, info }
@@ -277,17 +357,17 @@ class Notice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (fill, ink) = switch (tone) {
-      Tone.good => (const Color(0xFFE6EFDC), Palette.good),
+      Tone.good => (Hue.land.fill, Palette.good),
       Tone.warn => (const Color(0xFFFDF1DA), Palette.ink),
-      Tone.bad => (const Color(0xFFFBE4E8), Palette.error),
-      Tone.info => (Palette.panel, Palette.ink),
+      Tone.bad => (Hue.red.fill, Palette.error),
+      Tone.info => (Colors.white, Palette.ink),
     };
     return Semantics(
       liveRegion: tone == Tone.bad,
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(8)),
+        decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(12)),
         child: Text(text, style: TextStyle(color: ink, fontWeight: FontWeight.w600)),
       ),
     );

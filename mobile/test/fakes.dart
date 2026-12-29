@@ -104,8 +104,16 @@ FakeApi estateApi({List<String> roles = const ['EstateManager']}) => FakeApi()
   ..on('GET', '/api/tenant/allocations', (_) => FakeApi.json([allocation]))
   ..on('GET', '/api/tenant/allocations/al-1', (_) => FakeApi.json({'allocation': allocation, 'payments': [payment]}))
   ..on('GET', '/api/tenant/payments', (_) => FakeApi.json([payment]))
+  ..on('GET', '/api/tenant/work', (_) => FakeApi.json(waiting(ready: roles.contains('SurveyOfficer') ? 0 : 1)))
+  ..on('GET', '/api/tenant/sales/report', (_) => FakeApi.json({'months': [{'month': '2026-11-01', 'payments': 1, 'amount': 5}, {'month': '2026-12-01', 'payments': 2, 'amount': 2900000}]}))
+  ..on('GET', '/api/tenant/sales/overdue', (_) => FakeApi.json([{'allocation': {...allocation, 'standing': 'Overdue', 'overdue': 400000}, 'daysLate': 33, 'remindedAt': null}]))
   ..on('GET', '/api/tenant/survey-records', (_) => FakeApi.json([]))
   ..on('GET', '/api/tenant/subscribers', (_) => FakeApi.json([]));
+
+Map<String, Object?> waiting({int ready = 0}) => {
+      'readyToAllot': ready, 'readyNames': [if (ready > 0) 'Ngozi Sample'], 'surveysToSign': 1, 'surveyLands': ['PC-A-002'],
+      'overdue': ready, 'mostOverdueName': ready > 0 ? 'Bello Sample' : null, 'mostOverdueAmount': 400000 * ready, 'plansToFinish': [],
+    };
 
 Map<String, dynamic> landDetail(Map<String, Object?> land, [List<Object> plots = const []]) =>
     {'land': land, 'allotments': plots, 'surveys': [], 'allottedSquareMetres': 668.901888 * plots.length, 'remainingSquareMetres': null};
@@ -124,6 +132,7 @@ Future<MemorySessionStorage> openApp(WidgetTester tester, FakeApi api, {PhoneGps
 
 Future<void> tap(WidgetTester tester, Finder what) async {
   await tester.ensureVisible(what);
+  await tester.pumpAndSettle();
   await tester.tap(what);
   await tester.pumpAndSettle();
 }

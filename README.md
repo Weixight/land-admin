@@ -110,6 +110,16 @@ The surveyor's licence number is recorded as typed; it is not checked against a 
 - **My land.** Subscribers sign in with their own account. Once they confirm a phone number, they see the land and payments of every estate that has that number on their record.
 - **Who.** Estate managers and administrators sell and record payments. Approvers also see it all. Survey staff see who holds a plot, but not contact details or money.
 
+## Overview, reports and reminders
+
+- **Overview** (web) and **Home** (phone) show the money received this month, what is waiting for the person, and the latest payments. **Everything here** (web) and **More** (phone) list every function the person's role opens.
+- **Work waiting** (`GET /api/tenant/work`): reservations that are fully paid, surveys to sign, late subscribers, and land with only a paper plan. Survey staff get no sales figures.
+- **Reports** (`GET /api/tenant/sales/report`): money received in each of the last twelve months, how people paid, and how each estate stands. Cancelled payments are left out.
+- **Overdue** (`GET /api/tenant/sales/overdue`): who is behind on their plan, and by how many days.
+- **Reminders** (`/api/tenant/allocations/{id}/reminder`): the server writes the message. It sends it by SMS at most once a day for each allocation, and refuses while no SMS provider is connected. Until then staff copy the message into their own phone.
+- **Search** (`GET /api/tenant/search?q=`): estates, plots, subscribers and payment references from one box. Survey staff find land only.
+- **Receipts** are printed from the web app, one for each recorded payment. Their number comes from the payment's id. A cancelled payment has none.
+
 ## Paper survey plans
 
 Staff upload a scan or photo (PDF, JPEG or PNG, up to 15 MB; `POST /api/tenant/files`), attach it to a land, and turn it into a boundary in one of three ways:
@@ -135,13 +145,13 @@ Files are stored in the database (`stored_files`). SQL Server Express and LocalD
 | `Database:SeedDemoLand` | Made-up land and payments in the demo estate. `true` in Development only |
 | `Database:PlatformAdminEmail` / `PlatformAdminPassword` | Creates the first platform admin if missing |
 
-SMS is logged rather than sent until an SMS provider (Termii or Africa's Talking) is connected; the phone confirmation code appears in the API log.
+SMS is logged rather than sent until an SMS provider (Termii or Africa's Talking) is connected; the phone confirmation code appears in the API log, and payment reminders can only be copied. An adapter for a real provider should leave `ISmsSender.IsConnected` at its default of `true`.
 
 ## Build plan
 
 1. **Foundation** (this): API, tenants, roles, auth, Flutter mobile app and ASP.NET Core web app shells, CI
 2. Land records and estate maps: built in the API and the web app
-3. Estate allocation (layouts, plots, reservations, allocation with double-sale guard, payment records, paper plans): built in the API and the web app, with printable letters; the mobile app has the estate map, allotting, payments, subscribers, paper plans and my land. Dividing land into plots, typing in a plan's figures and cancelling a payment or allocation are on the web only
+3. Estate allocation (layouts, plots, reservations, allocation with double-sale guard, payment records, paper plans): built in the API and the web app, with printable letters and receipts, reports and reminders; the mobile app has the estate map, allotting, payments, subscribers, overdue reminders, paper plans and my land. Dividing land into plots, typing in a plan's figures, reports, printing, and cancelling a payment or allocation are on the web only. Refunds and moving land to another subscriber are still to come
 4. Applications and configurable workflow. Payments are recorded, not collected online
 5. GPS and RTK survey (phone GPS, GNSS receiver, NTRIP, surveyor sign-off): built on mobile; the survey plan document is still to come
 6. KYC, digital signing, QR verification, pilot

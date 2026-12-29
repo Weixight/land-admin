@@ -36,7 +36,7 @@ class _StartScreenState extends State<StartScreen> {
       // Out on the land there is often no network. The last estate is still good to work in.
       if (!e.isOffline || session.workspace == null) return setState(() => _error = e.message);
     }
-    if (mounted) context.go(session.workspace == null ? '/my-land' : '/land');
+    if (mounted) context.go(session.workspace == null ? '/my-land' : '/home');
   }
 
   @override
@@ -51,16 +51,18 @@ class _StartScreenState extends State<StartScreen> {
       );
 }
 
-/// The four tabs. Staff who don't sell see only Land and Survey.
+/// The tabs. Staff who don't sell have no Payments.
 class EstateShell extends StatelessWidget {
   const EstateShell(this.shell, {super.key});
   final StatefulNavigationShell shell;
 
+  static const _payments = 3;
   static const _tabs = [
+    ('Home', Icons.home_outlined),
     ('Land', Icons.map_outlined),
     ('Survey', Icons.gps_fixed),
-    ('Payments', Icons.receipt_long_outlined),
-    ('Subscribers', Icons.people_outline),
+    ('Payments', Icons.payments_outlined),
+    ('More', Icons.grid_view_outlined),
   ];
 
   @override
@@ -73,19 +75,20 @@ class EstateShell extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+            padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
             child: Row(children: [
-              for (final (i, (name, icon)) in _tabs.take(seesSales ? 4 : 2).indexed)
+              for (final (i, (name, icon)) in _tabs.indexed)
+                if (seesSales || i != _payments)
                 Expanded(
                   child: Semantics(
                     selected: shell.currentIndex == i,
                     button: true,
                     child: Material(
                       color: shell.currentIndex == i ? Palette.plumSoft : Colors.white,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(12),
                       child: InkWell(
                         key: Key('tab-$i'),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(12),
                         onTap: () => shell.goBranch(i, initialLocation: i == shell.currentIndex),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 7),
@@ -106,53 +109,4 @@ class EstateShell extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Which estate to work in, the person's own land, the team, and signing out.
-Future<void> showAccount(BuildContext context) {
-  final session = context.read<Session>();
-  final router = GoRouter.of(context);
-  final api = context.read<ApiClient>();
-  final user = session.auth!.user;
-  return showModalBottomSheet<void>(
-    context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
-    builder: (sheet) {
-      void go(String path) {
-        Navigator.pop(sheet);
-        router.push(path);
-      }
-
-      return SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Text(user.fullName, style: Type.h2),
-          Text(user.email, style: Type.mute),
-          const SizedBox(height: 12),
-          if (session.estates.length > 1)
-            for (final w in session.estates)
-              OpenRow(
-                title: w.tenant.name,
-                about: w.tenant.slug == session.workspace?.tenant.slug ? 'Working here now' : null,
-                onTap: () async {
-                  Navigator.pop(sheet);
-                  await session.selectWorkspace(w);
-                  router.go('/');
-                },
-              ),
-          if (session.workspace?.hasRole(Roles.administrator) ?? false) OpenRow(title: 'Team and roles', onTap: () => go('/team')),
-          OpenRow(title: 'My own land', about: 'Land an estate holds for you', onTap: () => go('/my-land')),
-          const SizedBox(height: 16),
-          OutlinedButton(
-              key: const Key('sign-out'),
-              onPressed: () {
-                Navigator.pop(sheet);
-                api.logout();
-              },
-              child: const Text('Sign out')),
-        ]),
-      );
-    },
-  );
 }
