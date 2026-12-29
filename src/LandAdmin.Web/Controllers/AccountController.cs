@@ -56,6 +56,9 @@ public sealed class AccountController(LandAdminApiClient api, ApiSession session
         }
     }
 
+    [Authorize, HttpGet("")]
+    public IActionResult Index() => View(new AccountModel(Session.Auth!.User, Session.Workspace, Workspaces));
+
     [Authorize, HttpGet("verify-phone")]
     public IActionResult VerifyPhone() => View(new VerifyPhoneForm());
 

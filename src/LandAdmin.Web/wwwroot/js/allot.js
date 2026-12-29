@@ -51,7 +51,7 @@
     const price = number(field.Price.value) ?? 0, monthly = field.Pay.value === 'Monthly', first = number(field.FirstPayment.value) ?? 0, months = number(field.Months.value) ?? 0;
     $('monthly').hidden = !monthly;
     const then = !price || !monthly || months < 1 ? '' : `${naira(first)} first, then ${months} monthly ${months === 1 ? 'payment' : 'payments'} of ${naira(Math.round((price - first) / months * 100) / 100)}`;
-    $('then').textContent = then;
+    $('then').textContent = then; $('then').hidden = !then;
     show('price', naira(price)); show('plan', monthly ? then : 'All at once');
     show('who', who.value ? who.selectedOptions[0].text : field.Name.value.trim());
     $('new').hidden = !!who.value;

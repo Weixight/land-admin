@@ -131,6 +131,42 @@ public static class Display
         "Imported" => "Not digital yet", "Digitized" => "Draft boundary", "Adopted" => "In use as the boundary", "Submitted" => "Waiting for a surveyor", _ => r.Status,
     };
 
+    public static readonly (string Role, string Text)[] RoleColumns = RoleLabels.Staff.Select(r => (r, RoleLabels.For(r))).ToArray();
+
+    /// <summary>A colour for someone's initials that stays the same everywhere they appear.</summary>
+    public static string Tone(string name) => new[] { "plum", "gold", "teal", "land", "red", "slate" }[name.Sum(c => c) % 6];
+
+    /// <summary>How much of the price is paid, from 0 to 100.</summary>
+    public static int Percent(AllocationDto a) => a.Price <= 0 ? 100 : (int)Math.Clamp(Math.Floor(a.Paid / a.Price * 100), 0, 100);
+    public static string Width(double percent) => FormattableString.Invariant($"width: {Math.Clamp(percent, 0, 100):0.#}%");
+
+    public static (string Tone, string Text) Pill(AllocationDto a) => a.Status switch
+    {
+        "Cancelled" => ("slate", "Cancelled"), "Allotted" => ("land", "Allotted"), _ => a.Balance <= 0 ? ("teal", "Ready to allot") : ("gold", "Reserved"),
+    };
+
+    public static (string Tone, string Text) Pill(SurveyRecordDto r) => r.Status switch
+    {
+        "Submitted" => ("gold", "Waiting"), "Signed" => ("land", "Signed"), "Returned" => ("red", "Sent back"), "Superseded" => ("slate", "Replaced"),
+        "Imported" => ("gold", "Not traced yet"), "Digitized" => ("gold", "Draft"), "Adopted" => ("land", "In use"), _ => ("slate", r.Status),
+    };
+
+    public static string NameOf(SurveyRecordDto r) => r.LandName.Length > 0 ? r.LandName : r.LandReference;
+
+    public static string Month(DateOnly d) => d.ToString("MMMM yyyy", Text);
+    public static string Greeting => (DateTime.UtcNow + Lagos).Hour switch { < 12 => "Good morning", < 17 => "Good afternoon", _ => "Good evening" };
+    public static string Count(int n, string one, string? many = null) => $"{n.ToString("#,0", Text)} {(n == 1 ? one : many ?? one + "s")}";
+
+    /// <summary>Printed on a receipt. Made from the payment's id, so printing it again gives the same number.</summary>
+    public static string ReceiptNumber(PaymentDto p) => "RC-" + p.Id.ToString("N")[^8..].ToUpperInvariant();
+
+    /// <summary>The picture and colour for an entry in the activity log.</summary>
+    public static (string Icon, string Tone) Look(AuditEntryDto e) => e.Action.Split('.')[0] switch
+    {
+        "payment" => ("money", "gold"), "allocation" => ("allot", "plum"), "subscriber" => ("people", "plum"), "survey" => ("survey", "teal"), "plan" => ("plan", "teal"),
+        "land" => ("map", "land"), "settings" => ("size", "land"), "reminder" => ("send", "red"), _ => ("team", "slate"),
+    };
+
     public static string Initials(string name)
     {
         var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -143,7 +179,13 @@ public static class Display
     }
 
     /// <summary>An audit entry as a sentence, for example "granted the Estate manager role".</summary>
-    public static string Describe(AuditEntryDto e) => e.Action switch
+    /// <summary>Names a survey grid, such as WGS 84, UTM zone 31.</summary>
+    public static string Grid(string? grid) => grid is { Length: > 5 } ? $"{(grid.StartsWith("Minna", StringComparison.Ordinal) ? "Minna" : "WGS 84")}, UTM zone {grid[^2..]}" : "not known";
+
+    public static string Describe(AuditEntryDto e) => Sentence(e)
+        .Replace("TitleGrade", "title-grade").Replace("Indicative", "not title-grade").Replace("BankTransfer", "bank transfer").Replace("BankDeposit", "bank deposit");
+
+    private static string Sentence(AuditEntryDto e) => e.Action switch
     {
         "tenant.created" => "created this estate",
         "member.role_granted" => $"gave someone the {RoleLabels.For(e.Remarks ?? "")} role",
@@ -170,6 +212,7 @@ public static class Display
         "allocation.cancelled" => $"cancelled the allocation of {e.Remarks}",
         "payment.recorded" => $"recorded a payment of {e.Remarks}",
         "payment.voided" => $"cancelled a payment of {e.Remarks}",
+        "reminder.sent" => $"sent a payment reminder. {e.Remarks}".TrimEnd(),
         _ => e.Action.Replace('.', ' ').Replace('_', ' '),
     };
 

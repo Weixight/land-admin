@@ -14,13 +14,23 @@ public sealed class PaymentsController(LandAdminApiClient api, ApiSession sessio
     private const int Page = 25, MostShown = 199;
 
     [HttpGet("{id:guid?}")]
-    public async Task<IActionResult> Index(Guid? id, string? search, string? method, int take = Page)
+    public async Task<IActionResult> Index(Guid? id, string? search, string? method, DateOnly? from, DateOnly? to, int take = Page)
     {
         take = Math.Clamp(take, Page, MostShown);
-        var list = await Api.PaymentsAsync(search, method, take + 1, Aborted);
+        var list = await Api.PaymentsAsync(search, method, from, to, take + 1, Aborted);
         var open = id is null ? list.FirstOrDefault() : list.Find(p => p.Id == id) ?? await Api.PaymentAsync(id.Value, Aborted);
-        return View(new PaymentsModel(search, method, take, list.Take(take).ToList(), list.Count > take && take < MostShown, open,
+        return View(new PaymentsModel(search, method, from, to, take, await Api.PaymentTotalAsync(search, method, from, to, Aborted), list.Take(take).ToList(), list.Count > take && take < MostShown, open,
             open is null ? null : (await Api.AllocationAsync(open.AllocationId, Aborted)).Allocation));
+    }
+
+    /// <summary>A receipt to print or save for the payer.</summary>
+    [HttpGet("{id:guid}/receipt")]
+    public async Task<IActionResult> Receipt(Guid id)
+    {
+        var payment = await Api.PaymentAsync(id, Aborted);
+        if (payment.VoidedAt is null) return View(new ReceiptModel(payment, (await Api.AllocationAsync(payment.AllocationId, Aborted)).Allocation, Session.Workspace!));
+        Flash("A cancelled payment has no receipt.", error: true);
+        return RedirectToAction(nameof(Index), new { id });
     }
 
     [HttpGet("{id:guid}/proof")]

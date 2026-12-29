@@ -1,22 +1,29 @@
 @model TeamViewModel
-@{ ViewData["Title"] = "Team and roles"; }
-<main class="page narrow">
-    <div><h1>Team and roles</h1><p class="mute" style="margin-top: 6px">The people who work for @Model.Workspace.Tenant.Name. Every change is kept in the activity log.</p></div>
-    <form asp-action="Grant" method="post" class="box stack">
-        <h2>Give someone a role</h2><p>They need an account first. They see this estate the next time they sign in.</p>
-        <div class="grid2"><label class="lab">Their account email<input asp-for="Grant.Email" class="inp" /></label>
-        <label class="lab">Role<select asp-for="Grant.Role" class="inp">@foreach (var r in RoleLabels.Staff) { <option value="@r">@RoleLabels.For(r): @RoleLabels.About(r)</option> }</select></label></div>
-        <button type="submit" class="btn" style="align-self: flex-start">Give role</button>
-    </form>
-    <div class="tablewrap"><table><thead><tr><th>Name</th><th>Email</th><th>Roles</th></tr></thead><tbody>
+@{
+    ViewData["Title"] = "Team and roles";
+    ViewData["Nav"] = "team";
+    // The API holds the rules themselves. This table tells people what to expect.
+    string[] sell = [RoleNames.EstateManager, RoleNames.Administrator], everyone = RoleLabels.Staff;
+    (string Work, string[] Roles)[] grid = [("See estates, maps and surveys", everyone), ("Measure land and digitise plans", [.. sell, RoleNames.SurveyOfficer, RoleNames.GisOfficer]), ("Make a paper plan the official boundary", [.. sell, RoleNames.SurveyOfficer]),
+        ("Sign a survey as a licensed surveyor", [RoleNames.SurveyOfficer]), ("Allot land and record payments", sell), ("See subscribers, payments and reports", [.. sell, RoleNames.Approver]), ("Cancel a payment", [RoleNames.Approver, RoleNames.Administrator]),
+        ("Read the activity log", [RoleNames.Approver, RoleNames.Administrator]), ("Set plot sizes, give and remove roles", [RoleNames.Administrator])];
+}
+<main class="page">
+    <partial name="_Title" model='("team", "slate", "Team and roles", "Who works for the company and what each person may do. Every change is kept in the activity log.")' />
+    <div class="grid3">
     @foreach (var m in Model.Members)
     {
-        <tr><td class="b">@m.FullName</td><td>@m.Email</td><td>
-        @foreach (var r in m.Roles)
-        {
-            <form asp-action="Revoke" method="post" class="row"><input type="hidden" name="userId" value="@m.UserId" /><input type="hidden" name="role" value="@r" /><span>@RoleLabels.For(r)</span><button type="submit" class="link" aria-label="Remove @RoleLabels.For(r) from @m.FullName">Remove</button></form>
-        }
-        </td></tr>
+        <section class="card pad stack"><div class="row tight"><span class="av @Display.Tone(m.FullName)" style="width: 48px; height: 48px; font-size: 17px">@Display.Initials(m.FullName)</span><div style="min-width: 0; overflow-wrap: anywhere"><b style="font-size: 17px">@m.FullName</b><br /><span class="mute">@m.Email</span></div></div>
+            <div class="seg">@foreach (var r in m.Roles) { <form asp-action="Revoke" method="post"><input type="hidden" name="userId" value="@m.UserId" /><input type="hidden" name="role" value="@r" /><button type="submit" aria-label="Remove the @RoleLabels.For(r) role from @m.FullName">@RoleLabels.For(r) @Icon("x", 15)</button></form> }</div></section>
     }
-    </tbody></table></div>
+        <form asp-action="Grant" method="post" class="card quiet pad stack"><h2>Give someone a role</h2><p>They need an account first. They see this company the next time they sign in.</p>
+            <label class="lab">Their account email<input asp-for="Grant.Email" class="inp" /></label>
+            <label class="lab">Role<select asp-for="Grant.Role" class="inp">@foreach (var r in RoleLabels.Staff) { <option value="@r">@RoleLabels.For(r): @RoleLabels.About(r)</option> }</select></label><button type="submit" class="btn">Give role</button></form>
+    </div>
+    <section class="card tablewrap"><h2>What each role can do</h2><table style="min-width: 800px"><thead><tr><th>Work</th>@foreach (var (_, t) in Display.RoleColumns) { <th class="c">@t</th> }</tr></thead><tbody>
+    @foreach (var g in grid)
+    {
+        <tr><td>@g.Work</td>@foreach (var (r, _) in Display.RoleColumns) { var yes = g.Roles.Contains(r); <td class="c @(yes ? "b" : "mute")" style="@(yes ? "color: var(--good)" : "")">@(yes ? "Yes" : "No")</td> }</tr>
+    }
+    </tbody></table></section>
 </main>

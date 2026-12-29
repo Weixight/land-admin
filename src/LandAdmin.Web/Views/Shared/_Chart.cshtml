@@ -1,0 +1,20 @@
+@* Money received in each of the last 12 months. Choosing a bar shows its figure above. *@
+@model IReadOnlyList<MonthReceivedDto>
+@{
+    // The top line is a round figure at or above the tallest month, divided in four.
+    var most = (double)Model.Max(m => m.Amount);
+    var unit = Math.Pow(10, Math.Floor(Math.Log10(Math.Max(most, 1000) / 4)));
+    var top = 4 * unit * new[] { 1, 1.5, 2, 2.5, 3, 4, 5, 7.5, 10 }.First(k => 4 * unit * k >= most);
+    string Tick(double n) => n >= 1e9 ? Display.Number(n / 1e9, 2) + "bn" : n >= 1e6 ? Display.Number(n / 1e6) + "m" : Display.Number(n / 1e3) + "k";
+    var now = Model[^1];
+}
+<div class="stack chart-of">
+    <div class="row" style="align-items: baseline" aria-live="polite"><span class="big" data-chart-sum>@Display.Short(now.Amount)</span><span class="mute" data-chart-month>in @Display.Month(now.Month)</span></div>
+    <div class="chart" role="group" aria-label="Money received in each of the last 12 months">
+        <div class="lines" aria-hidden="true">@foreach (var k in new[] { 1, .75, .5, .25 }) { <span>@Tick(top * k)</span> }</div>
+        @foreach (var m in Model)
+        {
+            <button type="button" aria-pressed="@(m == now ? "true" : "false")" aria-label="@Display.Month(m.Month), @Display.Short(m.Amount)" data-sum="@Display.Short(m.Amount)" data-month="in @Display.Month(m.Month)"><i style="@FormattableString.Invariant($"height: calc((100% - 28px) * {(double)m.Amount / top:0.####})")"></i><span>@m.Month.ToString("MMM", System.Globalization.CultureInfo.InvariantCulture)[..1]</span></button>
+        }
+    </div>
+</div>

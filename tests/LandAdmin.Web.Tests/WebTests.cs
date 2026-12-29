@@ -101,6 +101,24 @@ public sealed class WebTests(WebFactory web)
         Assert.Equal("/", At(await owner.GetAsync("/allot")));
     }
 
+    [Theory]
+    [InlineData("EstateManager", "/ /everything /estates /surveys /plans /account /search /allocations /overdue /reports /payments /subscribers /subscribers/new", "/team /activity")]
+    [InlineData("Approver", "/ /everything /estates /surveys /plans /account /search /allocations /overdue /reports /payments /subscribers /activity", "/team /payments/new")]
+    [InlineData("SurveyOfficer", "/ /everything /estates /surveys /plans /account /search", "/allocations /overdue /reports /subscribers /activity")]
+    public async Task Every_page_in_the_menu_opens_for_the_roles_that_have_it(string role, string open, string closed)
+    {
+        var browser = await StaffAsync(role);
+        foreach (var page in open.Split(' ')) Assert.Equal(page, At(await browser.GetAsync(page)));
+        foreach (var page in closed.Split(' ')) Assert.Equal("/", At(await browser.GetAsync(page)));
+        // The page that lists everything must not lead anyone to a page they can't open.
+        foreach (System.Text.RegularExpressions.Match link in System.Text.RegularExpressions.Regex.Matches(await browser.GetStringAsync("/everything"), "href=\"(/[^\"]*)\""))
+        {
+            var to = link.Groups[1].Value;
+            if (to == "/" || to.Contains("/css/") || to.Contains("/lib/") || to.EndsWith(".svg", StringComparison.Ordinal) || to.EndsWith(".ico", StringComparison.Ordinal)) continue;
+            Assert.DoesNotContain("Your role in this estate doesn't open that page.", await TextAsync(await browser.GetAsync(WebUtility.HtmlDecode(to))));
+        }
+    }
+
     [Fact]
     public async Task Land_goes_from_a_paper_plan_to_a_subscriber_who_sees_it()
     {
@@ -167,6 +185,19 @@ public sealed class WebTests(WebFactory web)
         Assert.Contains("Recorded ₦1,000,000 from Payer Person.", receipt);
         Assert.Contains("₦5,000,001", receipt);
         Assert.Equal("image/png", (await manager.GetAsync(payment + "/proof")).Content.Headers.ContentType!.MediaType);
+
+        // Its receipt, and the pages that gather it all.
+        var printed = await TextAsync(await manager.GetAsync(payment + "/receipt"));
+        Assert.Contains("₦1,000,000", printed);
+        Assert.Contains("Received from <b>Payer Person</b>", printed);
+        Assert.Contains("Buyer Person", await TextAsync(await manager.GetAsync("/allocations?state=Allotted&search=Buyer")));
+        Assert.Contains("Test Court", await manager.GetStringAsync("/reports"));
+        Assert.Contains("Test Court", await manager.GetStringAsync("/estates"));
+        Assert.Contains("Nothing matches", await manager.GetStringAsync("/search?q=" + Guid.NewGuid()));
+        var asked = new HttpRequestMessage(HttpMethod.Get, "/search?q=" + reference) { Headers = { { "X-Requested-With", "fetch" } } };
+        var hits = await (await manager.SendAsync(asked)).Content.ReadAsStringAsync();
+        Assert.Contains(payment, hits);
+        Assert.DoesNotContain("<html", hits); // only the list, for the box at the top of the page
 
         // The subscriber sees it once their number is confirmed, and nobody else's.
         var subscriber = await SignInAsync(buyer.User.Email);

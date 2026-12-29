@@ -1,0 +1,24 @@
+@model ReminderModel
+@{
+    ViewData["Title"] = "Payment reminder";
+    ViewData["Nav"] = "overdue";
+    var r = Model.Reminder;
+}
+<div class="stack @(Context.Request.Headers.XRequestedWith == "fetch" ? "" : "page")">
+    <h2 style="font-size: 22px">Remind them to pay</h2>
+    <p>This message is for <b>@r.Phone</b>.@(r.RemindedAt is { } at ? $" The last reminder was sent on {Display.Day(at)}." : "")</p>
+    <textarea class="inp" id="message" readonly rows="5" aria-label="The message">@r.Message</textarea>
+    @if (!r.CanSend)
+    {
+        <p class="warn">No SMS service is connected yet, so the app can’t send this itself. Copy it, or open it in the messages app on your phone.</p>
+    }
+    <div class="row">
+        @if (r.CanSend)
+        {
+            <form asp-action="Remind" asp-route-id="@Model.Allocation" method="post"><button type="submit" class="btn">@Icon("send", 18) Send by SMS</button></form>
+        }
+        <button type="button" class="@(r.CanSend ? "ghost" : "btn")" data-copy="message">Copy the message</button>
+        <a class="ghost" href="sms:@r.Phone?&body=@Uri.EscapeDataString(r.Message)">Open in messages</a>
+        <button type="button" class="ghost" data-shut>Close</button>
+    </div>
+</div>

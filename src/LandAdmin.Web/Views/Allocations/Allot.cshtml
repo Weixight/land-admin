@@ -3,27 +3,24 @@
     var f = Model.Form;
     var land = Model.Detail.Land;
     ViewData["Title"] = "Allot land";
-    ViewData["Nav"] = "estates";
+    ViewData["Nav"] = "allocations";
     ViewData["Estate"] = land.Id;
     var hasMap = Model.Map.Boundary.Count > 0 || Model.Map.Plots.Count > 0;
     var free = Model.Detail.Allotments.Where(a => a.Availability == "Available").ToList();
     var drawn = Model.Map.Plots.Select(p => p.Id).ToHashSet();
 }
-<main class="split">
+<main>
+<div class="over between"><partial name="_Title" model='("allot", "plum", "Allot land", "Whole plots, or an exact number of acres cut from open land.")' />
+    <nav class="seg" aria-label="Estate">@foreach (var e in Model.Estates) { <a href="@Url.Action("Allot", new { estate = e.Id, subscriber = f.SubscriberId })" aria-current="@(e.Id == land.Id ? "page" : null)">@Display.NameOf(e)</a> }</nav></div>
+<div class="split">
     <section class="stage"><div class="map" id="map" data-label="Map of @Display.NameOf(land)">
-        <div class="map-pick"><nav class="seg" aria-label="Estate">
-            @foreach (var e in Model.Estates)
-            {
-                <a href="@Url.Action("Allot", new { estate = e.Id })" aria-current="@(e.Id == land.Id ? "page" : null)">@Display.NameOf(e)</a>
-            }
-        </nav></div>
         @if (!hasMap)
         {
-            <div class="map-card" style="top: 84px"><h2>No map yet</h2><p>This land has no digital boundary. You can still choose from its list of plots.</p></div>
+            <div class="map-card"><h2>No map yet</h2><p>This land has no digital boundary. You can still choose from its list of plots.</p></div>
         }
     </div></section>
     <aside class="side wide">
-        <div class="stack"><h1>Allot land</h1><div class="steps" id="steps">@foreach (var (t, i) in new[] { "Land", "Subscriber", "Price", "Confirm" }.Select((t, i) => (t, i + 1))) { <button type="button" data-step="@i">@t</button> }</div></div>
+        <div class="steps" id="steps">@foreach (var (t, i) in new[] { "Land", "Subscriber", "Price", "Confirm" }.Select((t, i) => (t, i + 1))) { <button type="button" data-step="@i">@t</button> }</div>
         <form asp-action="Allot" method="post" id="allot" class="stack" data-step="@Model.Step" data-cut="@Url.Action("PreviewCut", new { estate = land.Id })" novalidate>
             <input type="hidden" name="Estate" value="@land.Id" />
             <section class="stack" data-page="1">
@@ -44,7 +41,7 @@
                     <input type="range" id="slide" min="1" max="100" step="1" aria-label="Size" />
                     <label class="lab"><span>What it will be used for <span class="hint">optional, such as oil palm</span></span><input name="UsedFor" value="@f.UsedFor" class="inp" maxlength="200" /></label>
                 </div>
-                <div><div class="sm mute">Chosen</div><div class="big" style="font-size: 26px" data-show="land">Nothing yet</div><div data-show="size"></div></div>
+                <div class="box"><div class="mute">Chosen</div><div class="big" data-show="land">Nothing yet</div><div data-show="size"></div></div>
             </section>
             <section class="stack" data-page="2">
                 <label class="lab">Subscriber<select name="SubscriberId" class="inp" id="who"><option value="">New subscriber</option>@foreach (var s in Model.Subscribers.OrderBy(s => s.Name)) { <option value="@s.Id" selected="@(s.Id == f.SubscriberId)">@s.Name, @s.Phone</option> }</select></label>
@@ -62,7 +59,7 @@
                     <label class="choice"><input type="radio" name="Pay" value="Once" checked="@(f.Pay != "Monthly")" /><span><b>All at once</b><br />Due on the agreed date</span></label>
                     <label class="choice"><input type="radio" name="Pay" value="Monthly" checked="@(f.Pay == "Monthly")" /><span><b>In monthly payments</b><br />A first payment, then the same amount each month</span></label></fieldset>
                 <div class="grid2" id="monthly"><label class="lab">First payment (₦)<input name="FirstPayment" value="@f.FirstPayment" class="inp" inputmode="decimal" data-money /></label><label class="lab">Months after that<input name="Months" value="@f.Months" class="inp" type="number" min="1" max="120" step="1" /></label></div>
-                <p id="then" class="b" role="status"></p>
+                <p id="then" class="box sun b" role="status"></p>
                 <div class="grid2"><label class="lab">Agreed on<input name="AgreedOn" value="@((f.AgreedOn ?? Display.Today).ToString("yyyy-MM-dd"))" max="@Display.Today.ToString("yyyy-MM-dd")" type="date" class="inp" /></label><label class="lab"><span>Your file number <span class="hint">optional</span></span><input name="FileNumber" value="@f.FileNumber" class="inp" maxlength="60" /></label></div>
             </section>
             <section class="stack" data-page="4">
@@ -75,6 +72,7 @@
             <div class="row" style="flex-wrap: nowrap"><button type="button" class="ghost" id="back">Back</button><button type="submit" class="btn grow" id="next">Next</button></div>
         </form>
     </aside>
+</div>
 </main>
 <script type="application/json" id="land">@Json.Serialize(Model.Map)</script>
 @section Scripts {

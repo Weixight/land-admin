@@ -1,0 +1,33 @@
+@model AllocationsModel
+@{
+    ViewData["Title"] = "Allocations";
+    ViewData["Nav"] = "allocations";
+    var session = ViewData[nameof(ApiSession)] as ApiSession;
+    var c = Model.Counts;
+    (string? State, string Text, int Count)[] tabs = [(null, "All", c.All), ("Reserved", "Reserved", c.Reserved), ("Ready", "Paid, ready to allot", c.Ready), ("Allotted", "Allotted", c.Allotted), ("Cancelled", "Cancelled", c.Cancelled)];
+}
+<main class="page">
+    <div class="between"><partial name="_Title" model='("allot", "plum", "Allocations", "Every piece of land reserved or allotted, and how far each one is paid.")' />
+        @if (session.CanSell()) { <a class="btn" asp-action="Allot">@Icon("plus", 18) Allot land</a> }</div>
+    <div class="between"><nav class="seg" aria-label="State">@foreach (var t in tabs) { <a asp-action="Index" asp-route-state="@t.State" asp-route-search="@Model.Search" aria-current="@(t.State == Model.State ? "page" : null)">@t.Text <b>@t.Count</b></a> }</nav>
+        <form method="get" role="search" class="row tight"><input type="hidden" name="state" value="@Model.State" disabled="@(Model.State is null)" /><label class="vh" for="acq">Search allocations</label><input id="acq" name="search" type="search" class="inp" value="@Model.Search" placeholder="Name or plot" /><button type="submit" class="ghost">Search</button></form></div>
+    <section class="card tablewrap"><table class="fold" style="min-width: 900px"><thead><tr><th style="width: 25%">Subscriber</th><th style="width: 19%">Land</th><th style="width: 13%">State</th><th style="width: 19%">Paid</th><th class="r" style="width: 12%">Balance</th><th class="r" style="width: 12%">Next payment</th></tr></thead><tbody>
+    @foreach (var a in Model.List)
+    {
+        var (tone, text) = Display.Pill(a);
+        var gone = a.Status == "Cancelled";
+        <tr><td><span class="row"><span class="av @Display.Tone(a.SubscriberName)">@Display.Initials(a.SubscriberName)</span><a class="link" asp-action="Show" asp-route-id="@a.Id">@a.SubscriberName</a></span></td>
+            <td>@Display.Parcels(a)<br /><span class="mute">@Display.EstateOf(a)</span></td><td><span class="pill @tone">@text</span></td>
+            <td style="flex: 1 1 60%"><div class="meter"><i style="@Display.Width(Display.Percent(a))"></i></div><div class="sm" style="padding-top: 5px">@Display.Percent(a)% of @Display.Naira(a.Price)</div></td>
+            <td class="r b">@(gone ? "None" : Display.Naira(Math.Max(0, a.Balance)))</td><td class="r">@(gone ? "Cancelled" : a.Balance <= 0 ? "Fully paid" : Display.Day(a.NextDueOn ?? a.AgreedOn))@if (a.Overdue > 0) { <br /><span class="err sm">Overdue</span> }</td></tr>
+    }
+    @if (Model.List.Count == 0)
+    {
+        <tr><td colspan="6" class="empty">@(Model.Search is null && Model.State is null ? "Nothing has been allotted yet." : "No allocation matches.")</td></tr>
+    }
+    </tbody></table></section>
+    @if (Model.More)
+    {
+        <a class="ghost" style="align-self: flex-start" asp-action="Index" asp-route-state="@Model.State" asp-route-search="@Model.Search" asp-route-take="@(Model.Take + 50)">Show more</a>
+    }
+</main>

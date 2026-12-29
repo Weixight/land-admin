@@ -1,0 +1,30 @@
+@model SalesReportDto
+@{
+    ViewData["Title"] = "Reports";
+    ViewData["Nav"] = "reports";
+    var most = Model.Methods.Count == 0 ? 0 : Model.Methods[0].Amount;
+}
+<main class="page">
+    <partial name="_Title" model='("chart", "plum", "Reports", "What has been received, how it was paid, and how each estate stands.")' />
+    <div class="two">
+        <section class="card pad stack"><h2>Money received each month</h2><partial name="_Chart" model="Model.Months" /></section>
+        <section class="card pad stack"><h2>How people pay</h2>
+        @foreach (var m in Model.Methods)
+        {
+            <div><div class="between" style="padding-bottom: 6px"><span>@Display.Method(m.Method), @Display.Count(m.Payments, "payment")</span><b>@Display.Short(m.Amount)</b></div><div class="meter"><i style="@Display.Width(most == 0 ? 0 : (double)(m.Amount / most * 100))"></i></div></div>
+        }
+        @if (Model.Methods.Count == 0)
+        {
+            <p class="mute">No payments recorded yet.</p>
+        }
+        </section>
+    </div>
+    <section class="card tablewrap"><h2>Each estate</h2><partial name="_EstateTable" model="Model.Estates" /></section>
+    <section class="card tablewrap"><h2>Month by month</h2><table style="min-width: 480px"><thead><tr><th>Month</th><th class="r">Payments</th><th class="r">Received</th></tr></thead><tbody>
+    @foreach (var m in Model.Months.Reverse())
+    {
+        <tr><td><a class="link" asp-controller="Payments" asp-action="Index" asp-route-from="@m.Month.ToString("yyyy-MM-dd")" asp-route-to="@m.Month.AddMonths(1).AddDays(-1).ToString("yyyy-MM-dd")">@Display.Month(m.Month)</a></td><td class="r">@m.Payments</td><td class="r b">@Display.Naira(m.Amount)</td></tr>
+    }
+    </tbody></table></section>
+    <p class="mute sm">Months and methods count every payment that was not cancelled, also for land that was given up later. The estates table counts land that is held now.</p>
+</main>

@@ -9,10 +9,16 @@
     var size = Display.SizeOf(land);
     var draft = Model.Records.FirstOrDefault(r => r is { Kind: "Plan", Status: "Imported" or "Digitized" });
 }
-<main class="split">
+<main>
+<div class="over between"><div class="row tight"><a class="icon" asp-action="Index" asp-route-id="" aria-label="Back to the estates">@Icon("left")</a><div><h1>@Display.NameOf(land)</h1><p class="mute">@land.Reference, @(plots.Count == 0 ? "not divided yet" : Display.Count(plots.Count, plots.All(p => p.Use == "Farmland") ? "parcel" : "plot"))</p></div></div>
+    @if (Model.Estates.Count > 1)
+    {
+        <nav class="seg" aria-label="Estate">@foreach (var e in Model.Estates) { <a asp-action="Map" asp-route-id="@e.Id" aria-current="@(e.Id == land.Id ? "page" : null)">@Display.NameOf(e)</a> }</nav>
+    }
+</div>
+<div class="split">
     <section class="stage">
         <div class="toolbar">
-            <h1>@Display.NameOf(land)</h1>
             <div class="seg" role="group" aria-label="Show plots" id="legend">
                 @foreach (var g in plots.GroupBy(Display.State).OrderBy(g => Array.IndexOf(["free", "paying", "late", "paid", "held", "kept"], g.Key)))
                 {
@@ -21,7 +27,7 @@
             </div>
             @if (plots.Count > 0)
             {
-                <label class="find"><span class="vh">Find a plot</span><input id="find" class="inp" placeholder="Find a plot" list="names" autocomplete="off" /></label>
+                <label class="find"><span class="vh">Find a plot</span><input id="find" class="inp" placeholder="Go to plot" list="names" autocomplete="off" /></label>
                 <datalist id="names">@foreach (var p in plots.Take(500)) { <option value="@p.Label"></option> }</datalist>
             }
         </div>
@@ -52,7 +58,7 @@
     <aside class="side">
         <div id="plot" class="stack" aria-live="polite">@if (Model.Selected is { } sel) { <partial name="_Plot" model="sel" /> }</div>
         <div id="whole" class="stack" hidden="@(Model.Selected is not null)">
-            <div><div class="sm mute">@(land.SurveyedSquareMetres is not null || land.PlanSquareMetres is not null ? "Whole land inside the red boundary" : "Whole land, from its papers")</div>
+            <div><div class="mute">@(land.SurveyedSquareMetres is not null || land.PlanSquareMetres is not null ? "Whole land inside the red boundary" : "Whole land, from its papers")</div>
                 <div class="big" id="size" data-metres="@FormattableString.Invariant($"{size}")" data-plot="@FormattableString.Invariant($"{land.PlotSquareMetres}")">@(size > 0 ? Display.Size(size) : "Not known yet")</div>
                 @if (size > 0)
                 {
@@ -72,12 +78,27 @@
                 }
                 <div class="kv"><span>Boundary from</span><b>@(land.SurveyedSquareMetres is not null ? "Signed survey" : land.PlanSquareMetres is not null ? "Paper plan, not checked on site" : "Nothing yet")</b></div>
             </div>
+            <div class="grid2" style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px">
+                @if (session.CanSell())
+                {
+                    <a class="ghost" asp-controller="Allocations" asp-action="Allot" asp-route-id="" asp-route-estate="@land.Id">@Icon("allot", 18) Allot land</a>
+                }
+                @if (session.CanMeasure() && Model.Map.Boundary.Count > 0)
+                {
+                    <a class="ghost" asp-action="Divide" asp-route-id="@land.Id">@Icon("divide", 18) Divide land</a>
+                }
+                @if (session.SeesSales())
+                {
+                    <a class="ghost" asp-controller="Allocations" asp-action="Index" asp-route-id="">@Icon("allot", 18) Allocations</a>
+                }
+                <a class="ghost" asp-controller="Surveys" asp-action="Index" asp-route-id="">@Icon("survey", 18) Surveys</a>
+            </div>
             @if (Model.Summary?.MostOverdue.Count > 0)
             {
                 <div><h2>Overdue here</h2>
                 @foreach (var a in Model.Summary.MostOverdue)
                 {
-                    <button type="button" class="rowbtn" data-plot="@a.Parcels[0].LandId"><span><b>@a.SubscriberName</b><br />@Display.Parcels(a)</span><b>@Display.Naira(a.Overdue)</b></button>
+                    <button type="button" class="rowbtn" data-plot="@a.Parcels[0].LandId"><span class="av @Display.Tone(a.SubscriberName)">@Display.Initials(a.SubscriberName)</span><span class="grow"><b>@a.SubscriberName</b><br />@Display.Parcels(a)</span><b>@Display.Naira(a.Overdue)</b></button>
                 }
                 </div>
             }
@@ -101,14 +122,11 @@
             }
             @if (plots.Count > 0)
             {
-                <p class="mute sm">Select a plot on the map to see who holds it, how it was paid for and its survey.</p>
-                @if (session.CanMeasure() && Model.Map.Boundary.Count > 0)
-                {
-                    <a class="ghost" asp-action="Divide" asp-route-id="@land.Id">Divide the open land</a>
-                }
+                <p class="mute">Select a plot on the map to see who holds it, how it was paid for and its survey.</p>
             }
         </div>
     </aside>
+</div>
 </main>
 <script type="application/json" id="land">@Json.Serialize(Model.Map)</script>
 @section Scripts {

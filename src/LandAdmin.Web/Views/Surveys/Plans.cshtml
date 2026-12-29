@@ -1,0 +1,22 @@
+@model List<SurveyRecordDto>
+@{
+    ViewData["Title"] = "Paper survey plans";
+    ViewData["Nav"] = "plans";
+    var session = ViewData[nameof(ApiSession)] as ApiSession;
+    (string, string)[] how = [("Upload", "A scan or a clear photo of the whole sheet."), ("Position", "Type two printed coordinates to set the scale."), ("Corners", "Trace each beacon, or type the bearings and distances."), ("Check and save", "The app compares the area with the plan before you save.")];
+}
+<main class="page">
+    <div class="between"><partial name="_Title" model='("plan", "teal", "Paper survey plans", "Turn an old paper plan into a true digital boundary. The scan stays with the record.")' />
+        @if (session.CanMeasure()) { <a class="btn" asp-action="NewPlan" asp-route-id="">@Icon("plus", 18) Add a paper plan</a> }</div>
+    <div class="grid3">
+    @foreach (var r in Model)
+    {
+        var (tone, state) = Display.Pill(r);
+        <section class="card clip"><div class="sheetpic">@Icon("plan", 40)<img src="@Url.Action("PlanFile", new { id = r.Id })" alt="" loading="lazy" data-hide-broken /></div>
+            <div class="stack-s" style="padding: 18px"><div class="between"><h2>@Display.NameOf(r)</h2><span class="pill @tone">@state</span></div>
+                <span class="mute">Added @Display.Day(r.AddedAt)@(r.SquareMetres is { } m ? ", " + Display.Metres(m) : "")</span>
+                <div class="row"><a class="btn" asp-action="Plan" asp-route-id="@r.Id">@(r.Status == "Imported" && session.CanMeasure() ? "Trace this plan" : r.Status == "Digitized" && session.CanMeasure() ? "Finish it" : "Open")</a><a class="ghost" asp-action="PlanFile" asp-route-id="@r.Id" target="_blank" rel="noopener">Open the scan</a></div></div></section>
+    }
+        <section class="card quiet pad"><h2 style="padding-bottom: 6px">How it works</h2>@foreach (var ((t, d), i) in how.Select((h, i) => (h, i + 1))) { <div class="row tight" style="padding: 8px 0; align-items: flex-start"><span class="av teal" style="width: 30px; height: 30px">@i</span><span><b>@t</b><br /><span class="mute">@d</span></span></div> }</section>
+    </div>
+</main>

@@ -3,14 +3,16 @@
     var land = (LandDto)ViewData["Land"]!;
     var session = ViewData[nameof(ApiSession)] as ApiSession;
     ViewData["Title"] = "Digitise " + Display.NameOf(land);
-    ViewData["Nav"] = "surveys";
+    ViewData["Nav"] = "plans";
     var pdf = Model.File.ContentType == "application/pdf";
     var file = Url.Action("PlanFile", new { id = Model.Id });
     (string, string)[] grids = [("Wgs84Utm31", "WGS 84, UTM zone 31 (west)"), ("Wgs84Utm32", "WGS 84, UTM zone 32 (middle)"), ("Wgs84Utm33", "WGS 84, UTM zone 33 (east)"),
         ("MinnaUtm31", "Minna, UTM zone 31"), ("MinnaUtm32", "Minna, UTM zone 32"), ("MinnaUtm33", "Minna, UTM zone 33"),
         ("MinnaWestBelt", "Minna, west belt"), ("MinnaMidBelt", "Minna, mid belt"), ("MinnaEastBelt", "Minna, east belt"), ("Local", "None, or its own local figures")];
 }
-<main class="split" id="plan" data-preview="@Url.Action("PreviewPlan", new { id = Model.Id })" data-save="@Url.Action("SavePlan", new { id = Model.Id })">
+<main>
+<div class="over between"><partial name="_Title" model='("plan", "teal", "Digitise " + Display.NameOf(land), "Match the drawing to the paper plan, corner by corner.")' /><a class="ghost" asp-action="Plans" asp-route-id="">All paper plans</a></div>
+<div class="split" id="plan" data-preview="@Url.Action("PreviewPlan", new { id = Model.Id })" data-save="@Url.Action("SavePlan", new { id = Model.Id })">
     <section class="stage"><div class="scan">
         @if (pdf)
         {
@@ -23,7 +25,7 @@
         }
     </div></section>
     <aside class="side wide">
-        <div class="stack"><h1>Digitise @Display.NameOf(land)</h1><div class="steps" id="steps" style="grid-template-columns: repeat(3, minmax(0, 1fr))"><button type="button" data-step="1">Position</button><button type="button" data-step="2">Corners</button><button type="button" data-step="3">Save</button></div></div>
+        <div class="steps" id="steps" style="grid-template-columns: repeat(3, minmax(0, 1fr))"><button type="button" data-step="1">Position</button><button type="button" data-step="2">Corners</button><button type="button" data-step="3">Save</button></div>
         @Html.AntiForgeryToken()
         <section class="stack" data-page="1">
             <label class="lab"><span>Coordinates on the plan <span class="hint">usually named near the title</span></span><select id="grid" class="inp">@foreach (var (v, t) in grids) { <option value="@v">@t</option> }</select></label>
@@ -68,6 +70,7 @@
         <button type="button" class="link" id="draft">Save as a draft and finish later</button>
         <form asp-action="Remove" asp-route-id="@Model.Id" method="post"><button type="submit" class="link danger">Remove this plan</button></form>
     </aside>
+</div>
 </main>
 <script type="application/json" id="entry">@Json.Serialize(new { entry = Model.Entry, canAdopt = session.CanAdopt(), pdf })</script>
 @section Scripts {

@@ -17,17 +17,36 @@ public sealed class Allocations(
 {
     private const int MaxParcels = 200;
 
-    public async Task<Result<IReadOnlyList<AllocationDto>>> ListAsync(string? status, int? skip, int? take, CancellationToken ct)
+    /// <param name="status">Reserved, Allotted or Cancelled, or Ready for reserved land that is fully paid for.</param>
+    /// <param name="search">Part of the subscriber's name, a file number, or the land.</param>
+    public async Task<Result<IReadOnlyList<AllocationDto>>> ListAsync(string? status, string? search, int? skip, int? take, CancellationToken ct)
     {
         IQueryable<Allocation> found = db.Allocations;
         if (status.Clean() is { } text)
         {
-            if (!Enum.TryParse<AllocationStatus>(text, ignoreCase: true, out var wanted) || !Enum.IsDefined(wanted))
-                return Error.Validation("status", "Choose reserved, allotted or cancelled.");
-            found = found.Where(a => a.Status == wanted);
+            if (text.Equals("Ready", StringComparison.OrdinalIgnoreCase)) found = Ready();
+            else if (!Enum.TryParse<AllocationStatus>(text, ignoreCase: true, out var wanted) || !Enum.IsDefined(wanted))
+                return Error.Validation("status", "Choose reserved, ready, allotted or cancelled.");
+            else found = found.Where(a => a.Status == wanted);
+        }
+        if (search.Clean() is { } words)
+        {
+            var land = LandSearch.Matching(db, words).Select(l => l.Id);
+            found = found.Where(a => a.FileNumber == words || db.Subscribers.Any(s => s.Id == a.SubscriberId && s.Name.Contains(words)) || a.Parcels.Any(p => land.Contains(p.LandUnitId)));
         }
         return new Result<IReadOnlyList<AllocationDto>>(await ToDtosAsync(found.OrderByDescending(a => a.CreatedAt).ThenBy(a => a.Id).Page(skip, take), ct), null);
     }
+
+    public async Task<AllocationCountsDto> CountsAsync(CancellationToken ct)
+    {
+        var by = await db.Allocations.GroupBy(a => a.Status).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
+        return new AllocationCountsDto(by.Values.Sum(), by.GetValueOrDefault(AllocationStatus.Reserved), await Ready().CountAsync(ct),
+            by.GetValueOrDefault(AllocationStatus.Allotted), by.GetValueOrDefault(AllocationStatus.Cancelled));
+    }
+
+    /// <summary>Reserved land that is fully paid for, so it only waits to be allotted.</summary>
+    internal IQueryable<Allocation> Ready() => db.Allocations.Where(a => a.Status == AllocationStatus.Reserved
+        && db.Payments.Where(p => p.AllocationId == a.Id && p.VoidedAt == null).Sum(p => p.Amount) >= a.Price);
 
     public async Task<Result<AllocationDto>> GetAsync(Guid id, CancellationToken ct) =>
         (await ToDtosAsync(db.Allocations.Where(a => a.Id == id), ct)).SingleOrDefault() is { } found ? found : NoAllocation();
@@ -114,22 +133,30 @@ public sealed class Allocations(
             }).ToListAsync(ct);
         var free = parcels.Where(p => p.Status is null && !p.Kept).ToList();
 
-        var held = db.Allocations.Where(a => a.Status != AllocationStatus.Cancelled
-            && (landId == null || db.LandUnits.Any(l => l.AllocationId == a.Id && l.ParentId == landId)));
+        var held = Held(landId);
         var price = await held.SumAsync(a => a.Price, ct);
         var paid = await db.Payments.Where(p => p.VoidedAt == null && held.Any(a => a.Id == p.AllocationId)).SumAsync(p => p.Amount, ct);
-        var today = clock.Today();
-        var late = (await held.Where(a => a.AgreedOn < today)
-                .Select(a => new { a.Id, a.Price, a.FirstPayment, a.Months, a.AgreedOn, Paid = db.Payments.Where(p => p.AllocationId == a.Id && p.VoidedAt == null).Sum(p => p.Amount) })
-                .ToListAsync(ct))
-            .Select(a => (a.Id, Overdue: new PaymentSchedule(a.Price, a.FirstPayment, a.Months, a.AgreedOn).Overdue(a.Paid, today)))
-            .Where(a => a.Overdue > 0).OrderByDescending(a => a.Overdue).ToList();
+        var late = await LateAsync(landId, ct);
         var worst = late.Take(5).Select(a => a.Id).ToList();
         var subscribers = landId is null ? await db.Subscribers.CountAsync(ct) : await held.Select(a => a.SubscriberId).Distinct().CountAsync(ct);
         return new SalesSummaryDto(subscribers, free.Count,
             parcels.Count(p => p.Status == AllocationStatus.Reserved), parcels.Count(p => p.Status == AllocationStatus.Allotted),
             parcels.Count(p => p.Kept), free.Sum(p => p.Size), price, paid, price - paid,
             late.Sum(a => a.Overdue), (await ToDtosAsync(db.Allocations.Where(a => worst.Contains(a.Id)), ct)).OrderByDescending(a => a.Overdue).ToList());
+    }
+
+    private IQueryable<Allocation> Held(Guid? landId) => db.Allocations.Where(a => a.Status != AllocationStatus.Cancelled
+        && (landId == null || db.LandUnits.Any(l => l.AllocationId == a.Id && l.ParentId == landId)));
+
+    /// <summary>Allocations behind on their payment plan, the most owed first.</summary>
+    internal async Task<IReadOnlyList<(Guid Id, decimal Overdue)>> LateAsync(Guid? landId, CancellationToken ct)
+    {
+        var today = clock.Today();
+        return (await Held(landId).Where(a => a.AgreedOn < today)
+                .Select(a => new { a.Id, a.Price, a.FirstPayment, a.Months, a.AgreedOn, Paid = db.Payments.Where(p => p.AllocationId == a.Id && p.VoidedAt == null).Sum(p => p.Amount) })
+                .ToListAsync(ct))
+            .Select(a => (a.Id, Overdue: new PaymentSchedule(a.Price, a.FirstPayment, a.Months, a.AgreedOn).Overdue(a.Paid, today)))
+            .Where(a => a.Overdue > 0).OrderByDescending(a => a.Overdue).ToList();
     }
 
     internal static Error NoAllocation() => Error.NotFound("No such allocation here.");
@@ -163,7 +190,7 @@ public sealed class Allocations(
         return await GetAsync(id, ct);
     }
 
-    private async Task<IReadOnlyList<AllocationDto>> ToDtosAsync(IQueryable<Allocation> query, CancellationToken ct)
+    internal async Task<IReadOnlyList<AllocationDto>> ToDtosAsync(IQueryable<Allocation> query, CancellationToken ct)
     {
         var rows = await query.AsNoTracking().Select(a => new
         {

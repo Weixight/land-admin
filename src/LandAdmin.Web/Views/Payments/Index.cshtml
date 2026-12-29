@@ -4,35 +4,39 @@
     ViewData["Nav"] = "payments";
     var session = ViewData[nameof(ApiSession)] as ApiSession;
 }
-<main class="split">
-    <section class="main">
-        <div class="between" style="align-items: flex-end"><h1>Payments received</h1>@if (session.CanSell()) { <a class="btn" asp-action="New" asp-route-id="">Record payment</a> }</div>
-        <form method="get" action="@Url.Action("Index", new { id = "" })" role="search" class="row" style="margin: 16px 0 10px; align-items: flex-end">
-            <label class="lab" style="flex: 1 1 260px">Search payer, subscriber, land or reference<input name="search" type="search" value="@Model.Search" class="inp" /></label>
-            <label class="lab" style="flex: 0 1 190px">Paid by<select name="method" class="inp"><option value="">Any method</option>@foreach (var (v, t) in Display.Methods) { <option value="@v" selected="@(v == Model.Method)">@t</option> }</select></label>
+<main class="page">
+<div class="between"><partial name="_Title" model='("money", "gold", "Payments", "Money already paid to the company, with who paid and the reference.")' />@if (session.CanSell()) { <a class="btn" asp-action="New" asp-route-id="">@Icon("plus", 18) Record payment</a> }</div>
+<div class="beside">
+    <section class="card clip wide">
+        <form method="get" action="@Url.Action("Index", new { id = "" })" role="search" class="row" style="padding: 16px; align-items: flex-end">
+            <label class="lab" style="flex: 2 1 200px">Payer, subscriber, land or reference<input name="search" type="search" value="@Model.Search" class="inp" /></label>
+            <label class="lab" style="flex: 1 1 124px">Paid by<select name="method" class="inp"><option value="">Any method</option>@foreach (var (v, t) in Display.Methods) { <option value="@v" selected="@(v == Model.Method)">@t</option> }</select></label>
+            <label class="lab" style="flex: 1 1 124px">From<input name="from" type="date" value="@Model.From?.ToString("yyyy-MM-dd")" class="inp" /></label>
+            <label class="lab" style="flex: 1 1 124px">To<input name="to" type="date" value="@Model.To?.ToString("yyyy-MM-dd")" class="inp" /></label>
             <button type="submit" class="ghost">Search</button>
         </form>
-        <div class="tablewrap"><table style="min-width: 720px"><thead><tr><th>Date</th><th>Payer</th><th>Paid for</th><th>Method and reference</th><th class="r">Amount</th></tr></thead><tbody>
+        <div class="tablewrap"><table class="fold" style="min-width: 720px"><thead><tr><th>Payer</th><th>Paid for</th><th>Method and reference</th><th>Date</th><th class="r">Amount</th></tr></thead><tbody>
         @foreach (var p in Model.List)
         {
-            <tr class="@(p.VoidedAt is null ? null : "off")" aria-current="@(p.Id == Model.Open?.Id ? "true" : null)"><td class="nowrap">@Display.Day(p.PaidOn)</td>
-            <td><a class="link" asp-action="Index" asp-route-id="@p.Id" asp-route-search="@Model.Search" asp-route-method="@Model.Method" asp-route-take="@Model.Take">@p.Payer.Name</a><br /><span class="mute">@p.Payer.Relationship</span></td>
+            <tr class="@(p.VoidedAt is null ? null : "off")" aria-current="@(p.Id == Model.Open?.Id ? "true" : null)"><td><span class="row"><span class="av @Display.Tone(p.Payer.Name)">@Display.Initials(p.Payer.Name)</span><span><a class="link" asp-action="Index" asp-route-id="@p.Id" asp-route-search="@Model.Search" asp-route-method="@Model.Method" asp-route-from="@Model.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.To?.ToString("yyyy-MM-dd")" asp-route-take="@Model.Take">@p.Payer.Name</a><br /><span class="mute">@p.Payer.Relationship</span></span></span></td>
             <td>@p.SubscriberName<br /><span class="mute">@string.Join(", ", p.LandReferences.Take(3))@(p.LandReferences.Count > 3 ? $" and {p.LandReferences.Count - 3} more" : "")</span></td>
-            <td>@Display.Method(p.Method)<br /><span class="mute">@p.Reference</span></td><td class="r b nowrap">@Display.Naira(p.Amount)</td></tr>
+            <td>@Display.Method(p.Method)<br /><span class="mute">@p.Reference</span></td><td class="nowrap">@Display.Day(p.PaidOn)</td><td class="r b nowrap">@Display.Naira(p.Amount)</td></tr>
         }
         </tbody></table></div>
         @if (Model.List.Count == 0)
         {
-            <p class="empty">@(Model.Search is null && Model.Method is null ? "No payments recorded yet." : "No payment matches that search.")</p>
+            <p class="empty" style="padding: 28px 16px">@(Model.Search is null && Model.Method is null && Model.From is null && Model.To is null ? "No payments recorded yet." : "No payment matches that search.")</p>
         }
+        <div class="between" style="padding: 14px 16px"><span>@Display.Count(Model.Total.Payments, "payment"), @Display.Naira(Model.Total.Amount) in all</span>
         @if (Model.More)
         {
-            <a class="ghost" style="margin-top: 12px" asp-action="Index" asp-route-id="" asp-route-search="@Model.Search" asp-route-method="@Model.Method" asp-route-take="@(Model.Take + 50)">Show more</a>
+            <a class="ghost" asp-action="Index" asp-route-id="" asp-route-search="@Model.Search" asp-route-method="@Model.Method" asp-route-from="@Model.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.To?.ToString("yyyy-MM-dd")" asp-route-take="@(Model.Take + 50)">Show more</a>
         }
+        </div>
     </section>
     @if (Model.Open is { } o && Model.Allocation is { } a)
     {
-        <aside class="side">
+        <aside class="card pad narrow stack">
             <div><div class="mute">@Display.Day(o.PaidOn)</div><div class="big">@Display.Naira(o.Amount)</div></div>
             @if (o.VoidedAt is { } when)
             {
@@ -57,11 +61,15 @@
             </div>
             @if (o.HasEvidence)
             {
-                <a class="ghost" asp-action="Proof" asp-route-id="@o.Id" target="_blank" rel="noopener">Open proof of payment</a>
+                <a class="ghost" asp-action="Proof" asp-route-id="@o.Id" target="_blank" rel="noopener">@Icon("receipt", 18) Open proof of payment</a>
             }
             else
             {
                 <p class="mute">No proof of payment attached.</p>
+            }
+            @if (o.VoidedAt is null)
+            {
+                <a class="ghost" asp-action="Receipt" asp-route-id="@o.Id">@Icon("print", 18) Receipt</a>
             }
             @if (session.CanVoid() && o.VoidedAt is null)
             {
@@ -69,4 +77,5 @@
             }
         </aside>
     }
+</div>
 </main>
