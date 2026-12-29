@@ -46,7 +46,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     const label = TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600);
     return Scaffold(
-      backgroundColor: Palette.plum,
+      backgroundColor: Palette.plumDeep,
       body: LayoutBuilder(
         builder: (context, box) => SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -58,6 +58,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 14, children: [
                     Row(spacing: 12, children: [const Mark(size: 34), Expanded(child: Text('Land Admin', style: Type.h1.copyWith(color: Colors.white)))]),
+                    const Text('Your estate\'s land, subscribers and payments, on the site and in the office.', style: TextStyle(color: Color(0xFFDCCBE4))),
                     const Text('Email', style: label),
                     Semantics(label: 'Email', child: TextField(key: const Key('email'), controller: _email, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email])),
                     const Text('Password', style: label),
@@ -72,7 +73,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Text(_busy ? 'Signing in' : 'Sign in'),
                     ),
                     OutlinedButton(
-                      style: OutlinedButton.styleFrom(backgroundColor: Palette.plum, foregroundColor: Colors.white, side: const BorderSide(color: Color(0xFFC9B7D1)), minimumSize: const Size.fromHeight(52)),
+                      style: OutlinedButton.styleFrom(backgroundColor: Palette.plum, foregroundColor: Colors.white, side: const BorderSide(color: Color(0xFF9A7DA8)), minimumSize: const Size.fromHeight(52)),
                       onPressed: () => context.push('/register'),
                       child: const Text('Create an account'),
                     ),

@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<Allocations>();
         services.AddScoped<Payments>();
         services.AddScoped<MyLand>();
+        services.AddScoped<Overview>();
         return services;
     }
 }

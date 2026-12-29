@@ -1,0 +1,33 @@
+@model IReadOnlyList<OverdueDto>
+@{
+    ViewData["Title"] = "Overdue payments";
+    ViewData["Nav"] = "overdue";
+    var session = ViewData[nameof(ApiSession)] as ApiSession;
+    var all = Model.Sum(o => o.Allocation.Overdue);
+    (string Text, List<OverdueDto> List)[] ages = [("All overdue", Model.ToList()), ("Up to 30 days", Model.Where(o => o.DaysLate <= 30).ToList()), ("31 to 60 days", Model.Where(o => o.DaysLate is > 30 and <= 60).ToList()), ("More than 60 days", Model.Where(o => o.DaysLate > 60).ToList())];
+}
+<main class="page">
+    <partial name="_Title" model='("late", "red", "Overdue payments", "Subscribers behind on their payment plan, the longest first.")' />
+    <section class="kpis" aria-label="How late">@foreach (var g in ages)
+    {
+        var sum = g.List.Sum(o => o.Allocation.Overdue);
+        <div class="card pad"><div class="mute">@g.Text</div><div class="big">@Display.Short(sum)</div><div>@Display.Count(g.List.Count, "allocation")</div><div class="meter red" style="margin-top: 12px"><i style="@Display.Width(all == 0 ? 0 : (double)(sum / all * 100))"></i></div></div>
+    }</section>
+    <section class="card tablewrap"><table class="fold" style="min-width: 860px"><thead><tr><th>Subscriber</th><th>Land</th><th class="r">Late by</th><th class="r">Overdue</th>@if (session.CanSell()) { <th>Do something</th> }</tr></thead><tbody>
+    @foreach (var o in Model)
+    {
+        var a = o.Allocation;
+        <tr><td><span class="row"><span class="av @Display.Tone(a.SubscriberName)">@Display.Initials(a.SubscriberName)</span><span><a class="link" asp-action="Show" asp-route-id="@a.Id">@a.SubscriberName</a><br /><span class="mute">@a.SubscriberPhone</span></span></span></td>
+            <td>@Display.Parcels(a)<br /><span class="mute">@Display.EstateOf(a)</span></td><td class="r">@Display.Count(o.DaysLate, "day")</td><td class="r b">@Display.Naira(a.Overdue)</td>
+            @if (session.CanSell())
+            {
+                <td><span class="row"><a class="ghost" asp-controller="Payments" asp-action="New" asp-route-allocation="@a.Id">Record payment</a><a class="ghost" asp-action="Reminder" asp-route-id="@a.Id" data-over>Remind</a></span>@if (o.RemindedAt is { } at) { <span class="sm mute">Reminded @Display.Day(at)</span> }</td>
+            }
+        </tr>
+    }
+    @if (Model.Count == 0)
+    {
+        <tr><td colspan="5" class="empty">Nobody is behind on their payments.</td></tr>
+    }
+    </tbody></table></section>
+</main>

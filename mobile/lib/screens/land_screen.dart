@@ -16,7 +16,6 @@ import '../survey/field_store.dart';
 import '../theme.dart';
 import '../widgets/estate_map.dart';
 import '../widgets/ui.dart';
-import 'shell.dart';
 import 'survey/survey_flow.dart';
 
 /// The estate's land as a map, with what can be done on the plot that is chosen.
@@ -190,6 +189,8 @@ class _LandScreenState extends State<LandScreen> {
     final estates = _estates, plot = _plot, land = _detail?.land;
     final canMeasure = _workspace?.hasAnyRole(Roles.measuresLand) ?? false;
     return Scaffold(
+      // The ground of the map, so that it shows behind the round corners below it.
+      backgroundColor: Palette.ground,
       body: SafeArea(
         bottom: false,
         child: Column(children: [
@@ -227,6 +228,7 @@ class _LandScreenState extends State<LandScreen> {
                                   minimumSize: const Size(44, 44),
                                   backgroundColor: l.id == _estateId ? Palette.plum : Colors.white,
                                   foregroundColor: l.id == _estateId ? Colors.white : Palette.plum,
+                                  shape: const StadiumBorder(),
                                   textStyle: const TextStyle(fontFamily: 'Archivo', fontSize: 15, fontWeight: FontWeight.w600)),
                               child: Text(landTitle(l)),
                             ),
@@ -238,7 +240,7 @@ class _LandScreenState extends State<LandScreen> {
                   IconButton(
                     key: const Key('account'),
                     tooltip: 'Account',
-                    onPressed: () => showAccount(context),
+                    onPressed: () => context.go('/more/account'),
                     icon: const Icon(Icons.person_outline, color: Colors.white),
                     style: IconButton.styleFrom(backgroundColor: Palette.plum, minimumSize: const Size(44, 44)),
                   ),
@@ -248,7 +250,11 @@ class _LandScreenState extends State<LandScreen> {
           ),
           Expanded(
             flex: 9,
-            child: RefreshIndicator(
+            child: Material(
+              color: Colors.white,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+              clipBehavior: Clip.antiAlias,
+              child: RefreshIndicator(
               onRefresh: _load,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -261,6 +267,7 @@ class _LandScreenState extends State<LandScreen> {
                   if (land != null) ...(plot == null ? _whole(land, canMeasure) : _one(plot, canMeasure)),
                 ]),
               ),
+            ),
             ),
           ),
         ]),
@@ -333,9 +340,14 @@ class _LandScreenState extends State<LandScreen> {
         StateLabel(plot.state),
         IconButton(tooltip: 'Close', onPressed: () => _choose(null), icon: const Icon(Icons.close)),
       ]),
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (held != null || plot.subscriberName != null) Text(held?.subscriberName ?? plot.subscriberName!, style: Type.bold),
-        Text([if (held != null) held.subscriberPhone, sizeOf(plot.squareMetres), if (plot.name.isNotEmpty) plot.name].join(', '), style: Type.mute),
+      Row(spacing: 12, children: [
+        if (held?.subscriberName ?? plot.subscriberName case final name?) Avatar(name, size: 44),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (held != null || plot.subscriberName != null) Text(held?.subscriberName ?? plot.subscriberName!, style: Type.bold),
+            Text([if (held != null) held.subscriberPhone, sizeOf(plot.squareMetres), if (plot.name.isNotEmpty) plot.name].join(', '), style: Type.mute),
+          ]),
+        ),
       ]),
       if (held != null) PaidBar(held.share, paid: naira(held.paid), left: naira(held.balance < 0 ? 0 : held.balance)),
       if (sells && plot.availability == 'Available') FilledButton(key: const Key('allot'), onPressed: () => _open('/land/${plot.id}/allot'), child: const Text('Allot this land')),

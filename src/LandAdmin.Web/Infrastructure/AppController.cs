@@ -25,6 +25,11 @@ public abstract class AppController(LandAdminApiClient api, ApiSession session) 
     protected LandAdminApiClient Api { get; } = api;
     protected ApiSession Session { get; } = session;
     protected IReadOnlyList<WorkspaceDto> Workspaces { get; private set; } = [];
+    protected WorkWaitingDto? Work { get; private set; }
+
+    /// <summary>A script on the page asked for this, to show it without leaving the page.</summary>
+    protected bool IsPart => Request.Headers.XRequestedWith == "fetch";
+    protected IActionResult PageOrPart(string view, object model) => IsPart ? PartialView(view, model) : View(view, model);
     protected CancellationToken Aborted => HttpContext.RequestAborted;
 
     public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
@@ -37,6 +42,13 @@ public abstract class AppController(LandAdminApiClient api, ApiSession session) 
             Session.SelectWorkspace(Workspaces.FirstOrDefault(w => w.Tenant.Slug == wanted) ?? Workspaces.FirstOrDefault());
         }
 
+        // The counts in the menu and the bell. A script fetching a part of a page doesn't show them.
+        if (Session.Workspace is not null && HttpMethods.IsGet(Request.Method) && !IsPart)
+        {
+            try { Work = await Api.WorkAsync(Aborted); }
+            catch (ApiException e) when (e.Status != System.Net.HttpStatusCode.Unauthorized) { /* the page still works without them */ }
+        }
+        ViewData["Work"] = Work;
         ViewData[nameof(ApiSession)] = Session;
         ViewData["Workspaces"] = Workspaces;
 

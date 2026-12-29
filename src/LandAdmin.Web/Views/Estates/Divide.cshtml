@@ -1,15 +1,18 @@
-@model EstateCard
+@model DivideModel
 @{
-    var land = Model.Detail.Land;
+    var land = Model.Card.Detail.Land;
     var size = ViewData["Standard"] as PlotSizeDto;
     ViewData["Title"] = "Divide " + Display.NameOf(land);
-    ViewData["Nav"] = "estates";
+    ViewData["Nav"] = "divide";
     ViewData["Estate"] = land.Id;
 }
-<main class="split">
+<main>
+<div class="over between"><partial name="_Title" model='("divide", "land", "Divide land into plots", "Set the plot and road sizes. The layout is drawn again as you change them.")' />
+    <nav class="seg" aria-label="Land">@foreach (var o in Model.Others) { <a asp-action="Divide" asp-route-id="@o.Id" aria-current="@(o.Id == land.Id ? "page" : null)">@Display.NameOf(o)</a> }</nav></div>
+<div class="split">
     <section class="stage"><div class="map" id="map" data-label="Layout of @Display.NameOf(land)"></div></section>
     <aside class="side">
-        <div><h1>Divide @Display.NameOf(land)</h1><p style="margin-top: 8px">Set the plot and road sizes. The layout is drawn again as you change them@(Model.Detail.Allotments.Count > 0 ? ", around what is already set out" : "").</p></div>
+        <div><h2>@Display.NameOf(land)</h2><p style="margin-top: 4px">@(Model.Card.Detail.Allotments.Count > 0 ? "New plots are laid out around what is already set out." : "Nothing is set out here yet.")</p></div>
         <form asp-action="Divide" asp-route-id="@land.Id" method="post" class="stack" id="layout" data-preview="@Url.Action("PreviewDivide", new { id = land.Id })">
             @foreach (var (name, text, value, step, min, max) in new[] { ("PlotWidthFeet", "Plot width", size?.WidthFeet ?? 60, 5, 10, 2000), ("PlotDepthFeet", "Plot depth", size?.DepthFeet ?? 120, 5, 10, 2000), ("RoadFeet", "Road width", 30d, 5, 0, 300) })
             {
@@ -23,8 +26,9 @@
             <button type="submit" class="btn" id="save" disabled>Save layout and open plots for sale</button>
         </form>
     </aside>
+</div>
 </main>
-<script type="application/json" id="land">@Json.Serialize(Model.Map)</script>
+<script type="application/json" id="land">@Json.Serialize(Model.Card.Map)</script>
 @section Scripts {
 <script src="~/js/divide.js" asp-append-version="true"></script>
 }

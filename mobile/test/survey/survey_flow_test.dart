@@ -99,6 +99,7 @@ void main() {
   testWidgets('a phone survey takes longer per corner and is never offered for signing', (tester) async {
     var latitude = 7.4;
     await openApp(tester, estateApi(), gps: FakePhoneGps(() => latitude));
+    await tap(tester, byKey('tab-1'));
     await tap(tester, byKey('measure-whole'));
     await tap(tester, byKey('use-phone'));
     await tester.tap(byKey('receiver-done'));
@@ -119,6 +120,7 @@ void main() {
 
   testWidgets('leaving a survey keeps its corners to carry on later', (tester) async {
     final storage = await openApp(tester, estateApi(), gps: FakePhoneGps(() => 7.4));
+    await tap(tester, byKey('tab-1'));
     await tap(tester, byKey('measure-whole'));
     await tap(tester, byKey('use-phone'));
     await tester.tap(byKey('receiver-done'));

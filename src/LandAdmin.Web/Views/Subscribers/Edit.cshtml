@@ -3,9 +3,9 @@
     ViewData["Title"] = Model.Id is null ? "Add a subscriber" : "Change details";
     ViewData["Nav"] = "subscribers";
 }
-<main class="page narrow">
-    <h1>@ViewData["Title"]</h1>
-    <form asp-action="Save" asp-route-id="" method="post" class="stack" style="max-width: 720px">
+<main class="page">
+    <partial name="_Title" model='("people", "plum", Model.Id is null ? "Add a subscriber" : "Change details", "Someone who buys land from the company. Only the name and phone are needed.")' />
+    <form asp-action="Save" asp-route-id="" method="post" class="card pad stack formcard">
         <div asp-validation-summary="ModelOnly" class="err" role="alert"></div>
         <input type="hidden" name="Id" value="@Model.Id" />
         <div class="grid2"><label class="lab">Full name or company<input name="Name" value="@Model.Name" class="inp" maxlength="200" required /></label>

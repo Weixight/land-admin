@@ -58,3 +58,18 @@ const paymentMethods = {'BankTransfer': 'Bank transfer', 'BankDeposit': 'Bank de
 String methodName(String m) => paymentMethods[m] ?? m;
 
 String landTitle(Land l) => l.isAllotment ? landNames([(l.label, l.isFarm)]) : (l.name.isEmpty ? l.reference : l.name);
+
+/// Such as "3 plots".
+String count(int n, String one, [String? many]) => '$n ${n == 1 ? one : many ?? '${one}s'}';
+
+/// Up to two letters for someone's name.
+String initials(String name) {
+  final words = name.split(RegExp(r'[^\p{L}\p{N}]+', unicode: true)).where((w) => w.isNotEmpty).toList();
+  if (words.isEmpty) return '?';
+  return (words.first.substring(0, 1) + (words.length > 1 ? words.last.substring(0, 1) : '')).toUpperCase();
+}
+
+const _fullMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+String monthName(DateTime d) => _fullMonths[d.month - 1];
+
+String greeting(DateTime now) => now.hour < 12 ? 'Good morning' : now.hour < 16 ? 'Good afternoon' : 'Good evening';

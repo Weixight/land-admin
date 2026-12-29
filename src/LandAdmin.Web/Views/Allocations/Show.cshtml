@@ -7,11 +7,14 @@
     var paidAll = a.Balance <= 0;
     var estate = a.Parcels[0];
     ViewData["Title"] = (allotted ? "Letter of allocation, " : "Reservation, ") + a.SubscriberName;
-    ViewData["Nav"] = "subscribers";
+    ViewData["Nav"] = "allocations";
     ViewData["Allocation"] = a.Id;
+    var (tone, state) = Display.Pill(a);
     var size = a.Parcels.Sum(p => p.SquareMetres);
 }
-<main class="desk">
+<main class="page tight">
+<a class="link back no-print" asp-action="Index" asp-route-id="">@Icon("left", 18) All allocations</a>
+<div class="beside">
     <article class="sheet">
         <div class="head"><div><b style="font-size: 20px">@Model.Workspace.Tenant.Branding.AgencyName</b></div><div class="sm r">@Display.NumberOf(a)<br />@Display.Day(a.AllottedAt is { } on ? DateOnly.FromDateTime(on.ToOffset(TimeSpan.FromHours(1)).Date) : a.AgreedOn)</div></div>
         <h1>@(cancelled ? "Cancelled allocation" : allotted ? "Letter of allocation" : "Letter of reservation")</h1>
@@ -34,24 +37,26 @@
         <p>Received to @Display.Day(Display.Today): <b>@Display.Naira(a.Paid)</b>. Balance: <b>@Display.Naira(Math.Max(0, a.Balance))</b>.</p>
         <div class="signs"><span>For the company</span><span>Subscriber</span></div>
     </article>
-    <aside>
+    <aside class="narrow stack no-print">
         @if (Model.Fresh)
         {
-            <p class="box b" role="status">@Display.Parcels(a) @(a.Parcels.Count == 1 ? "is" : "are") now @(allotted ? "allotted to" : "reserved for") @a.SubscriberName.</p>
+            <p class="note ok in" role="status">@Display.Parcels(a) @(a.Parcels.Count == 1 ? "is" : "are") now @(allotted ? "allotted to" : "reserved for") @a.SubscriberName.</p>
         }
+        <section class="card pad stack" style="gap: 12px"><div class="between"><h2>This allocation</h2><span class="pill @tone">@state</span></div>
+        <div><div class="meter"><i style="@Display.Width(Display.Percent(a))"></i></div><div class="between" style="margin-top: 8px"><span><b>@Display.Naira(a.Paid)</b> paid</span>@if (!cancelled) { <span><b>@Display.Naira(Math.Max(0, a.Balance))</b> left</span> }</div></div>
         @if (!cancelled)
         {
-            <button type="button" class="btn" data-print>Print or save as PDF</button>
             @if (session.CanSell() && !paidAll)
             {
-                <a class="btn" asp-controller="Payments" asp-action="New" asp-route-allocation="@a.Id" asp-route-id="">Record payment</a>
+                <a class="main-btn" asp-controller="Payments" asp-action="New" asp-route-allocation="@a.Id" asp-route-id="">@Icon("money", 18) Record payment</a>
             }
+            <button type="button" class="ghost" data-print>@Icon("print", 18) Print or save as PDF</button>
         }
-        <a class="ghost" asp-controller="Estates" asp-action="Map" asp-route-id="@estate.EstateId" asp-route-plot="@estate.LandId">Show on the map</a>
-        <a class="ghost" asp-controller="Subscribers" asp-action="Index" asp-route-id="@a.SubscriberId">Open subscriber record</a>
+        <a class="ghost" asp-controller="Estates" asp-action="Map" asp-route-id="@estate.EstateId" asp-route-plot="@estate.LandId">@Icon("map", 18) Show on the map</a>
+        <a class="ghost" asp-controller="Subscribers" asp-action="Index" asp-route-id="@a.SubscriberId">@Icon("people", 18) Subscriber record</a></section>
         @if (session.CanSell() && a.Status == "Reserved")
         {
-            <form asp-action="Confirm" asp-route-id="@a.Id" method="post" class="box stack"><h2>Allot this land</h2>
+            <form asp-action="Confirm" asp-route-id="@a.Id" method="post" class="card pad stack"><h2>Allot this land</h2>
                 @if (paidAll)
                 {
                     <p>It is fully paid for.</p>
@@ -65,8 +70,9 @@
         }
         @if (session.CanSell() && !cancelled)
         {
-            <details class="box"><summary class="link danger">Cancel this allocation</summary><form asp-action="Cancel" asp-route-id="@a.Id" method="post" class="stack" style="padding-top: 10px"><p class="sm">The land becomes available again. Its payments stay on the record@(a.Paid > 0 ? $", and {Display.Naira(a.Paid)} has been received" : "").</p><label class="lab">Reason<input name="reason" class="inp" maxlength="1000" required /></label><button type="submit" class="ghost danger">Cancel the allocation</button></form></details>
+            <details class="card pad"><summary class="link danger">Cancel this allocation</summary><form asp-action="Cancel" asp-route-id="@a.Id" method="post" class="stack" style="padding-top: 10px"><p class="sm">The land becomes available again. Its payments stay on the record@(a.Paid > 0 ? $", and {Display.Naira(a.Paid)} has been received" : "").</p><label class="lab">Reason<input name="reason" class="inp" maxlength="1000" required /></label><button type="submit" class="ghost danger">Cancel the allocation</button></form></details>
         }
     </aside>
+</div>
 </main>
 <script type="application/json" id="land">@Json.Serialize(Model.Map)</script>

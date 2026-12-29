@@ -12,10 +12,22 @@ namespace LandAdmin.Web.Controllers;
 public sealed class SurveysController(LandAdminApiClient api, ApiSession session) : AppController(api, session)
 {
     [HttpGet("surveys")]
-    public async Task<IActionResult> Index() => View(await Api.SurveyRecordsAsync(ct: Aborted));
+    public Task<IActionResult> Index() => PageAsync(null);
 
     [HttpGet("surveys/{id:guid}")]
-    public async Task<IActionResult> Survey(Guid id) => View(await Api.SurveyAsync(id, Aborted));
+    public Task<IActionResult> Survey(Guid id) => PageAsync(id);
+
+    /// <summary>The list, with one survey open beside it: the one asked for, or the first that waits for a surveyor.</summary>
+    private async Task<IActionResult> PageAsync(Guid? id)
+    {
+        var records = (await Api.SurveyRecordsAsync(ct: Aborted)).Where(r => r.Kind == "Survey").ToList();
+        id ??= (records.Find(r => r.Status == "Submitted") ?? records.FirstOrDefault())?.Id;
+        var open = id is { } wanted ? await Api.SurveyAsync(wanted, Aborted) : null;
+        return View("Index", new SurveysModel(records, open, open is null ? null : new MapData(open.Points.Select(p => new[] { p.Easting, p.Northing }).ToList(), [])));
+    }
+
+    [HttpGet("plans")]
+    public async Task<IActionResult> Plans() => View((await Api.SurveyRecordsAsync(ct: Aborted)).Where(r => r.Kind == "Plan").ToList());
 
     [HttpPost("surveys/{id:guid}/sign"), Staff(RoleNames.SurveyOfficer)]
     public Task<IActionResult> Sign(Guid id, SignForm form) =>
@@ -77,7 +89,7 @@ public sealed class SurveysController(LandAdminApiClient api, ApiSession session
         if (!plan.Adopt)
         {
             Flash("Saved as a draft. You can come back and correct it.");
-            return Json(new { url = Url.Action(nameof(Index)) });
+            return Json(new { url = Url.Action(nameof(Plans)) });
         }
         await Api.AdoptPlanAsync(id, Aborted);
         Flash("The plan is digital now, and it is the land's boundary.");
@@ -89,5 +101,5 @@ public sealed class SurveysController(LandAdminApiClient api, ApiSession session
         DoAsync(() => Api.ReopenPlanAsync(id, Aborted), "Reopened. It is no longer the land's boundary until you save it again.", RedirectToAction(nameof(Plan), new { id }));
 
     [HttpPost("plans/{id:guid}/remove")]
-    public Task<IActionResult> Remove(Guid id) => DoAsync(() => Api.RemovePlanAsync(id, Aborted), "The plan is removed.", RedirectToAction(nameof(Index)));
+    public Task<IActionResult> Remove(Guid id) => DoAsync(() => Api.RemovePlanAsync(id, Aborted), "The plan is removed.", RedirectToAction(nameof(Plans)));
 }

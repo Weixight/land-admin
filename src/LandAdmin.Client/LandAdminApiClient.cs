@@ -85,6 +85,7 @@ public sealed class LandAdminApiClient(HttpClient http, ApiSession session)
     public Task<List<LandDto>> LandsAsync(CancellationToken ct = default) => GetAsync<List<LandDto>>("land", ct);
     public Task<LandDetailDto> LandAsync(Guid id, CancellationToken ct = default) => GetAsync<LandDetailDto>($"land/{id}", ct);
     public Task<LandDto> AddLandAsync(CreateLandRequest land, CancellationToken ct = default) => PostAsync<LandDto>("land", land, ct);
+    public Task<LandCornersDto> CornersAsync(Guid landId, CancellationToken ct = default) => GetAsync<LandCornersDto>($"land/{landId}/corners", ct);
     public Task<EstateMapDto> MapAsync(Guid landId, CancellationToken ct = default) => GetAsync<EstateMapDto>($"land/{landId}/map", ct);
     public Task<DividedLandDto> PreviewDivideAsync(Guid landId, DivideLandRequest layout, CancellationToken ct = default) => PostAsync<DividedLandDto>($"land/{landId}/divide/preview", layout, ct);
     public Task<EstateMapDto> DivideAsync(Guid landId, DivideLandRequest layout, CancellationToken ct = default) => PostAsync<EstateMapDto>($"land/{landId}/divide", layout, ct);
@@ -106,6 +107,12 @@ public sealed class LandAdminApiClient(HttpClient http, ApiSession session)
     public Task RemovePlanAsync(Guid id, CancellationToken ct = default) => InTenantAsync<object?>(HttpMethod.Delete, $"plans/{id}", null, ct);
     public Task<DownloadedFile> PlanFileAsync(Guid id, CancellationToken ct = default) => DownloadAsync($"plans/{id}/file", ct);
 
+    // The whole estate at a glance
+    public Task<SalesReportDto> SalesReportAsync(CancellationToken ct = default) => GetAsync<SalesReportDto>("sales/report", ct);
+    public Task<List<OverdueDto>> OverdueAsync(CancellationToken ct = default) => GetAsync<List<OverdueDto>>("sales/overdue", ct);
+    public Task<WorkWaitingDto> WorkAsync(CancellationToken ct = default) => GetAsync<WorkWaitingDto>("work", ct);
+    public Task<List<SearchHitDto>> SearchAsync(string text, CancellationToken ct = default) => GetAsync<List<SearchHitDto>>($"search{Query(("q", text))}", ct);
+
     // Sales
     public Task<SalesSummaryDto> SalesSummaryAsync(Guid? landId = null, CancellationToken ct = default) => GetAsync<SalesSummaryDto>($"sales/summary{Query(("landId", landId?.ToString()))}", ct);
     public Task<List<SubscriberDto>> SubscribersAsync(string? search = null, int take = 50, CancellationToken ct = default) =>
@@ -113,13 +120,19 @@ public sealed class LandAdminApiClient(HttpClient http, ApiSession session)
     public Task<SubscriberDetailDto> SubscriberAsync(Guid id, CancellationToken ct = default) => GetAsync<SubscriberDetailDto>($"subscribers/{id}", ct);
     public Task<SubscriberDto> AddSubscriberAsync(SaveSubscriberRequest subscriber, CancellationToken ct = default) => PostAsync<SubscriberDto>("subscribers", subscriber, ct);
     public Task<SubscriberDto> ChangeSubscriberAsync(Guid id, SaveSubscriberRequest subscriber, CancellationToken ct = default) => InTenantAsync<SubscriberDto>(HttpMethod.Put, $"subscribers/{id}", subscriber, ct);
-    public Task<List<AllocationDto>> AllocationsAsync(int take = 200, CancellationToken ct = default) => GetAsync<List<AllocationDto>>($"allocations?take={take}", ct);
+    public Task<List<AllocationDto>> AllocationsAsync(int take = 200, string? status = null, string? search = null, CancellationToken ct = default) =>
+        GetAsync<List<AllocationDto>>($"allocations{Query(("status", status), ("search", search), ("take", take.ToString()))}", ct);
+    public Task<AllocationCountsDto> AllocationCountsAsync(CancellationToken ct = default) => GetAsync<AllocationCountsDto>("allocations/counts", ct);
+    public Task<ReminderDto> ReminderAsync(Guid allocationId, CancellationToken ct = default) => GetAsync<ReminderDto>($"allocations/{allocationId}/reminder", ct);
+    public Task<ReminderDto> SendReminderAsync(Guid allocationId, CancellationToken ct = default) => PostAsync<ReminderDto>($"allocations/{allocationId}/reminder", null, ct);
     public Task<AllocationDetailDto> AllocationAsync(Guid id, CancellationToken ct = default) => GetAsync<AllocationDetailDto>($"allocations/{id}", ct);
     public Task<AllocationDto> AllocateAsync(CreateAllocationRequest allocation, CancellationToken ct = default) => PostAsync<AllocationDto>("allocations", allocation, ct);
     public Task<AllocationDto> ConfirmAllocationAsync(Guid id, ConfirmAllocationRequest confirmation, CancellationToken ct = default) => PostAsync<AllocationDto>($"allocations/{id}/allot", confirmation, ct);
     public Task<AllocationDto> CancelAllocationAsync(Guid id, string reason, CancellationToken ct = default) => PostAsync<AllocationDto>($"allocations/{id}/cancel", new CancelAllocationRequest(reason), ct);
-    public Task<List<PaymentDto>> PaymentsAsync(string? search = null, string? method = null, int take = 50, CancellationToken ct = default) =>
-        GetAsync<List<PaymentDto>>($"payments{Query(("search", search), ("method", method), ("take", take.ToString()))}", ct);
+    public Task<List<PaymentDto>> PaymentsAsync(string? search = null, string? method = null, DateOnly? from = null, DateOnly? to = null, int take = 50, CancellationToken ct = default) =>
+        GetAsync<List<PaymentDto>>($"payments{Query(("search", search), ("method", method), ("from", Day(from)), ("to", Day(to)), ("take", take.ToString()))}", ct);
+    public Task<PaymentTotalDto> PaymentTotalAsync(string? search = null, string? method = null, DateOnly? from = null, DateOnly? to = null, CancellationToken ct = default) =>
+        GetAsync<PaymentTotalDto>($"payments/total{Query(("search", search), ("method", method), ("from", Day(from)), ("to", Day(to)))}", ct);
     public Task<PaymentDto> PaymentAsync(Guid id, CancellationToken ct = default) => GetAsync<PaymentDto>($"payments/{id}", ct);
     public Task<PaymentDto> RecordPaymentAsync(Guid allocationId, RecordPaymentRequest payment, CancellationToken ct = default) => PostAsync<PaymentDto>($"allocations/{allocationId}/payments", payment, ct);
     public Task<PaymentDto> VoidPaymentAsync(Guid id, string reason, CancellationToken ct = default) => PostAsync<PaymentDto>($"payments/{id}/void", new VoidPaymentRequest(reason), ct);
@@ -153,6 +166,8 @@ public sealed class LandAdminApiClient(HttpClient http, ApiSession session)
     private Task<T> PostAsync<T>(string path, object? body, CancellationToken ct) => InTenantAsync<T>(HttpMethod.Post, path, body, ct);
     private Task<T> InTenantAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct) =>
         SendAsync<T>(method, "api/tenant/" + path, body, tenantSlug: RequireTenant(), ct: ct);
+
+    private static string? Day(DateOnly? d) => d?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
     private static string Query(params (string Name, string? Value)[] parts)
     {

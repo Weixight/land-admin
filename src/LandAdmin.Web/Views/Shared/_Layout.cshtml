@@ -2,10 +2,52 @@
     var session = ViewData[nameof(ApiSession)] as ApiSession;
     var workspace = session?.Workspace;
     var workspaces = ViewData["Workspaces"] as IReadOnlyList<WorkspaceDto> ?? [];
+    var work = ViewData["Work"] as WorkWaitingDto;
     var nav = ViewData["Nav"] as string ?? "";
     var user = session?.Auth?.User;
     var name = workspace?.Tenant.Name ?? "Land Admin";
-    string? Current(string key) => nav == key ? "page" : null;
+
+    // Each person sees the parts of the app their role opens.
+    var sees = session.SeesSales();
+    var menu = new List<(string Group, List<(string Key, string Icon, string Text, string? Url, int Count, string Tone)> Items)>();
+    if (workspace is not null)
+    {
+        menu.Add(("Start", [("home", "home", "Overview", Url.Action("Index", "Home", new { id = "" }), 0, ""), ("all", "all", "Everything here", Url.Action("Everything", "Home"), 0, "")]));
+        var land = new List<(string, string, string, string?, int, string)> { ("estates", "map", "Estates and maps", Url.Action("Index", "Estates"), 0, "") };
+        if (session.CanMeasure()) { land.Add(("divide", "divide", "Divide land", "/estates/divide", 0, "")); }
+        land.Add(("surveys", "survey", "Surveys", Url.Action("Index", "Surveys", new { id = "" }), work?.SurveysToSign ?? 0, "gold"));
+        land.Add(("plans", "plan", "Paper plans", Url.Action("Plans", "Surveys", new { id = "" }), work?.PlansToFinish.Count ?? 0, "gold"));
+        if (session.IsAdmin()) { land.Add(("sizes", "size", "Plot sizes", Url.Action("Index", "PlotSizes", new { id = "" }), 0, "")); }
+        menu.Add(("Land", land));
+        if (sees)
+        {
+            menu.Add(("Sales", [("allocations", "allot", "Allocations", Url.Action("Index", "Allocations", new { id = "" }), work?.ReadyToAllot ?? 0, "gold"),
+                ("subscribers", "people", "Subscribers", Url.Action("Index", "Subscribers", new { id = "" }), 0, ""), ("payments", "money", "Payments", Url.Action("Index", "Payments", new { id = "" }), 0, ""),
+                ("overdue", "late", "Overdue", Url.Action("Overdue", "Allocations", new { id = "" }), work?.Overdue ?? 0, "red")]));
+        }
+        var company = new List<(string, string, string, string?, int, string)>();
+        if (sees) { company.Add(("reports", "chart", "Reports", Url.Action("Index", "Reports", new { id = "" }), 0, "")); }
+        if (session.IsAdmin()) { company.Add(("team", "team", "Team and roles", Url.Action("Index", "Team", new { id = "" }), 0, "")); }
+        if (session.CanVoid()) { company.Add(("log", "log", "Activity log", Url.Action("Index", "Activity", new { id = "" }), 0, "")); }
+        company.Add(("mine", "pin", "My land", Url.Action("Index", "MyLand", new { id = "" }), 0, ""));
+        menu.Add(("Company", company));
+    }
+    else if (user is not null)
+    {
+        menu.Add(("Yours", [("mine", "pin", "My land", Url.Action("Index", "MyLand"), 0, ""), ("account", "shield", "Your account", Url.Action("Index", "Account"), 0, "")]));
+    }
+    var add = new List<(string Icon, string Tone, string Text, string About, string? Url)>();
+    if (session.CanSell())
+    {
+        add.Add(("allot", "plum", "Allocation", "Reserve or allot land", Url.Action("Allot", "Allocations", new { id = "", estate = ViewData["Estate"] })));
+        add.Add(("money", "gold", "Payment", "Record money already paid", Url.Action("New", "Payments", new { id = "", allocation = ViewData["Allocation"] })));
+        add.Add(("people", "plum", "Subscriber", "A person or a company", Url.Action("New", "Subscribers", new { id = "" })));
+    }
+    if (session.CanMeasure())
+    {
+        add.Add(("map", "land", "Land", "A new estate or farm", Url.Action("New", "Estates", new { id = "" })));
+        add.Add(("plan", "teal", "Paper plan", "Upload and digitise it", Url.Action("NewPlan", "Surveys", new { id = "" })));
+    }
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -14,71 +56,72 @@
     <partial name="_Head" />
 </head>
 <body>
-<header class="bar">
-    <a class="brand" asp-controller="Home" asp-action="Index"><partial name="_Mark" />@name</a>
-    <nav class="nav" aria-label="Main">
-        @if (workspace is not null)
-        {
-            <a asp-controller="Home" asp-action="Index" aria-current="@Current("estates")">Estates</a>
-            @if (session.SeesSales())
+<div class="shell">
+    @if (user is not null)
+    {
+        <button type="button" class="veil" data-menu aria-label="Close the menu" tabindex="-1"></button>
+        <aside class="sidebar" id="menu">
+            <div class="row tight"><a class="brand" asp-controller="Home" asp-action="Index" asp-route-id=""><partial name="_Mark" />@name</a><button type="button" class="icon close-menu" data-menu aria-label="Close the menu">@Icon("x")</button></div>
+            @if (workspaces.Count > 1)
             {
-                <a asp-controller="Subscribers" asp-action="Index" asp-route-id="" aria-current="@Current("subscribers")">Subscribers</a>
-                <a asp-controller="Payments" asp-action="Index" asp-route-id="" aria-current="@Current("payments")">Payments</a>
+                <details class="switch"><summary>Switch company @Icon("down", 18)</summary>
+                @foreach (var w in workspaces)
+                {
+                    <form asp-controller="Home" asp-action="Select" asp-route-id="" method="post"><input type="hidden" name="slug" value="@w.Tenant.Slug" /><button type="submit" aria-current="@(w.Tenant.Slug == workspace?.Tenant.Slug ? "true" : null)">@w.Tenant.Name</button></form>
+                }
+                </details>
             }
-            <a asp-controller="Surveys" asp-action="Index" aria-current="@Current("surveys")">Surveys</a>
-        }
-        else if (user is not null)
-        {
-            <a asp-controller="MyLand" asp-action="Index" aria-current="@Current("mine")">My land</a>
-        }
-    </nav>
-    <div class="row">
-        @if (session.CanSell())
-        {
-            <a class="on-plum" asp-controller="Payments" asp-action="New" asp-route-allocation="@ViewData["Allocation"]" asp-route-id="">Record payment</a>
-            <a class="main-btn" asp-controller="Allocations" asp-action="Allot" asp-route-estate="@ViewData["Estate"]" asp-route-id="">Allot land</a>
-        }
+            <nav aria-label="Main">
+                @foreach (var g in menu)
+                {
+                    <div class="group"><span>@g.Group</span>
+                    @foreach (var m in g.Items)
+                    {
+                        <a href="@m.Url" aria-current="@(m.Key == nav ? "page" : null)">@Icon(m.Icon) @m.Text @if (m.Count > 0) { <span class="n @m.Tone">@m.Count</span> }</a>
+                    }
+                    </div>
+                }
+            </nav>
+        </aside>
+    }
+    <div class="frame">
         @if (user is not null)
         {
-            <details class="menu">
-                <summary aria-label="Account and settings">@Display.Initials(user.FullName)</summary>
-                <div class="menu-list">
-                    <div class="menu-who"><b>@user.FullName</b><br /><span class="sm mute">@user.Email</span></div>
-                    @if (workspaces.Count > 1)
+            <header class="top">
+                <button type="button" class="ghost open-menu" data-menu aria-controls="menu">@Icon("menu") Menu</button>
+                @if (workspace is not null)
+                {
+                    <form class="finder" asp-controller="Home" asp-action="Search" method="get" role="search">@Icon("search")<label class="vh" for="find-all">Search everything</label>
+                        <input id="find-all" name="q" class="inp" type="search" autocomplete="off" maxlength="100" value="@ViewData["Query"]" placeholder="@(sees ? "Find a plot, subscriber or reference" : "Find a plot or an estate")" /><div class="card hits" hidden></div></form>
+                }
+                <div class="actions">
+                    @if (add.Count > 0)
                     {
-                        foreach (var w in workspaces)
+                        <details class="menu"><summary class="main-btn">@Icon("plus", 18) Add</summary><div class="card pop">
+                        @foreach (var a in add)
                         {
-                            <form asp-controller="Home" asp-action="Select" asp-route-id="" method="post">
-                                <input type="hidden" name="slug" value="@w.Tenant.Slug" />
-                                <button type="submit" aria-current="@(w.Tenant.Slug == workspace?.Tenant.Slug ? "true" : null)">@w.Tenant.Name</button>
-                            </form>
+                            <a class="rowbtn" href="@a.Url"><span class="tile md @a.Tone">@Icon(a.Icon)</span><span class="grow"><b>@a.Text</b><br /><span class="mute sm">@a.About</span></span></a>
                         }
+                        </div></details>
                     }
-                    @if (session.IsAdmin())
+                    @if (work is not null)
                     {
-                        <a asp-controller="Team" asp-action="Index">Team and roles</a>
-                        <a asp-controller="PlotSizes" asp-action="Index">Plot sizes</a>
+                        <details class="menu"><summary class="icon bell" aria-label="Work waiting for you">@Icon("bell")@if (work.ReadyToAllot + work.SurveysToSign + work.Overdue + work.PlansToFinish.Count > 0) { <i></i> }</summary><div class="card pop"><h2 style="padding: 8px 0">Waiting for you</h2><partial name="_Work" model="work" /></div></details>
                     }
-                    @if (session.CanVoid())
-                    {
-                        <a asp-controller="Activity" asp-action="Index">Activity log</a>
-                    }
-                    @if (workspace is not null)
-                    {
-                        <a asp-controller="MyLand" asp-action="Index">Land I own</a>
-                    }
-                    @if (user.PhoneNumber is not null && !user.PhoneConfirmed)
-                    {
-                        <a asp-controller="Account" asp-action="VerifyPhone">Confirm your phone number</a>
-                    }
-                    <form asp-controller="Account" asp-action="Logout" asp-route-id="" method="post"><button type="submit">Sign out</button></form>
+                    <details class="menu"><summary class="me" aria-label="Your account">@Display.Initials(user.FullName)</summary><div class="card pop">
+                        <div style="padding: 8px 0; overflow-wrap: anywhere"><b>@user.FullName</b><br /><span class="sm mute">@user.Email</span></div>
+                        <a class="rowbtn low" asp-controller="Account" asp-action="Index" asp-route-id=""><span class="tile md slate">@Icon("shield")</span><span class="grow"><b>Your account</b></span></a>
+                        <a class="rowbtn low" asp-controller="MyLand" asp-action="Index" asp-route-id=""><span class="tile md land">@Icon("pin")</span><span class="grow"><b>My land</b></span></a>
+                        <form asp-controller="Account" asp-action="Logout" asp-route-id="" method="post"><button type="submit" class="rowbtn low"><span class="tile md slate">@Icon("out")</span><span class="grow"><b>Sign out</b></span></button></form>
+                    </div></details>
                 </div>
-            </details>
+            </header>
         }
+        <partial name="_Flash" />
+        @RenderBody()
     </div>
-</header>
-<partial name="_Flash" />
-@RenderBody()
+</div>
+<dialog id="over" aria-label="Details"></dialog>
 <script src="~/js/site.js" asp-append-version="true"></script>
 <script src="~/js/map.js" asp-append-version="true"></script>
 @await RenderSectionAsync("Scripts", required: false)

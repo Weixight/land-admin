@@ -1,0 +1,16 @@
+@model LandCornersDto
+@{
+    ViewData["Title"] = "Beacons of " + Model.Reference;
+    ViewData["Nav"] = "estates";
+}
+<div class="stack-s @(Context.Request.Headers.XRequestedWith == "fetch" ? "" : "page")">
+@if (Model.Corners.Count == 0)
+{
+    <p>No corners are recorded for this land yet.</p>
+}
+else
+{
+    <p class="sm mute">@(Model.Source switch { "Survey" => "From the signed survey", "PaperPlan" => "From the paper plan, not checked on site", _ => "From the planning layout. A surveyor must confirm them before pegging" }). Grid: @Display.Grid(Model.Grid).</p>
+    <div class="tablewrap"><table class="lines"><thead><tr><th>Beacon</th><th class="r">Easting</th><th class="r">Northing</th></tr></thead><tbody>@foreach (var c in Model.Corners) { <tr><td>@c.Label</td><td class="r">@c.Easting.ToString("0.00")</td><td class="r">@c.Northing.ToString("0.00")</td></tr> }</tbody></table></div>
+}
+</div>

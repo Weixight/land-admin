@@ -11,6 +11,26 @@ namespace LandAdmin.Web.Controllers;
 [Authorize, Staff(RoleNames.EstateManager, RoleNames.Administrator)]
 public sealed class AllocationsController(LandAdminApiClient api, ApiSession session) : AppController(api, session)
 {
+    private const int Page = 25, MostShown = 199;
+
+    [HttpGet("allocations"), Staff(RoleNames.EstateManager, RoleNames.Approver, RoleNames.Administrator)]
+    public async Task<IActionResult> Index(string? state, string? search, int take = Page)
+    {
+        take = Math.Clamp(take, Page, MostShown);
+        var (counts, list) = (Api.AllocationCountsAsync(Aborted), Api.AllocationsAsync(take + 1, state, search, Aborted));
+        return View(new AllocationsModel(state, search, take, await counts, (await list).Take(take).ToList(), (await list).Count > take && take < MostShown));
+    }
+
+    /// <summary>Everyone behind on their payment plan.</summary>
+    [HttpGet("overdue"), Staff(RoleNames.EstateManager, RoleNames.Approver, RoleNames.Administrator)]
+    public async Task<IActionResult> Overdue() => View(await Api.OverdueAsync(Aborted));
+
+    [HttpGet("allocations/{id:guid}/reminder")]
+    public async Task<IActionResult> Reminder(Guid id) => PageOrPart("Reminder", new ReminderModel(id, await Api.ReminderAsync(id, Aborted)));
+
+    [HttpPost("allocations/{id:guid}/reminder")]
+    public Task<IActionResult> Remind(Guid id) => DoAsync(() => Api.SendReminderAsync(id, Aborted), "The reminder was sent by SMS.", RedirectToAction(nameof(Overdue)));
+
     [HttpGet("allot")]
     public async Task<IActionResult> Allot(Guid? estate, Guid? plot, Guid? subscriber)
     {

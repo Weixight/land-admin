@@ -1,83 +1,87 @@
-@model EstatesModel
+@model OverviewModel
 @{
-    ViewData["Title"] = "Your land";
-    ViewData["Nav"] = "estates";
+    ViewData["Title"] = "Overview";
+    ViewData["Nav"] = "home";
     var session = ViewData[nameof(ApiSession)] as ApiSession;
-    var n = 0;
+    var user = session!.Auth!.User;
+    var months = Model.Report?.Months;
+    var best = Model.Estates.Where(e => e.Map.Plots.Count > 0).MaxBy(e => e.Map.Plots.Count) ?? Model.Estates.FirstOrDefault(e => e.Map.Boundary.Count > 0);
+    var quick = new List<(string Icon, string Text, string? Url)>();
+    if (session.CanSell())
+    {
+        quick.Add(("allot", "Allot land", Url.Action("Allot", "Allocations")));
+        quick.Add(("money", "Record a payment", Url.Action("New", "Payments")));
+        quick.Add(("people", "Add a subscriber", Url.Action("New", "Subscribers")));
+    }
+    if (session.CanMeasure())
+    {
+        quick.Add(("plan", "Add a paper plan", Url.Action("NewPlan", "Surveys")));
+        quick.Add(("divide", "Divide land", "/estates/divide"));
+    }
+    if (!session.CanSell())
+    {
+        quick.Add(("survey", "See surveys", Url.Action("Index", "Surveys")));
+    }
+    if (session.SeesSales() && !session.CanSell())
+    {
+        quick.Add(("chart", "See reports", Url.Action("Index", "Reports")));
+        quick.Add(("late", "Follow up overdue", Url.Action("Overdue", "Allocations")));
+    }
+    var waiting = (Model.Work.ReadyToAllot > 0 ? 1 : 0) + (Model.Work.SurveysToSign > 0 ? 1 : 0) + (Model.Work.Overdue > 0 ? 1 : 0) + Math.Min(3, Model.Work.PlansToFinish.Count);
 }
 <main class="page">
-    <div class="between" style="align-items: flex-end">
-        <div><h1>Your land</h1><p class="mute" style="margin-top: 6px">@Display.Day(Display.Today)</p></div>
-        @if (Model.Summary is { } s)
-        {
-            <div class="sums">
-                <div><b>@Display.Short(s.Paid)</b><span class="sm mute">received</span></div>
-                <div><b>@Display.Short(s.Balance)</b><span class="sm mute">still to be paid</span></div>
-                <div><b>@Display.Short(s.Overdue)</b><span class="sm mute">overdue now</span></div>
-            </div>
-        }
-    </div>
-    <div class="cards">
-        @foreach (var e in Model.Estates)
-        {
-            var land = e.Detail.Land;
-            var plots = e.Detail.Allotments;
-            var id = "map" + n++;
-            var size = Display.SizeOf(land);
-            var free = plots.Where(p => p.Availability == "Available").ToList();
-            double Share(params string[] states) => plots.Count == 0 ? 0 : 100 * plots.Where(p => states.Contains(Display.State(p))).Sum(Display.SizeOf) / plots.Sum(Display.SizeOf);
-            <a class="card" asp-controller="Estates" asp-action="Map" asp-route-id="@land.Id">
-                <div class="map" style="flex: none" data-still="@id" data-label="Map of @Display.NameOf(land)"></div>
-                <script type="application/json" id="@id">@Json.Serialize(e.Map)</script>
-                <div class="card-text">
-                    <div class="between"><h2>@Display.NameOf(land)</h2><span class="sm mute">@land.Reference</span></div>
-                    <div class="meter" aria-hidden="true"><i style="width: @(FormattableString.Invariant($"{Share("paid", "held"):0.#}"))%"></i><i style="width: @(FormattableString.Invariant($"{Share("paying", "late"):0.#}"))%"></i></div>
-                    <div>
-                        @(size > 0 ? Display.Size(size) + ". " : "")
-                        @if (plots.Count > 0)
-                        {
-                            <text>@plots.Count @(plots.Count == 1 ? "piece" : "pieces"), @free.Count still available.</text>
-                        }
-                        else if (e.Map.Boundary.Count > 0)
-                        {
-                            <text>Not yet divided into plots.</text>
-                        }
-                        else
-                        {
-                            <text>No digital boundary yet.</text>
-                        }
-                    </div>
-                </div>
-            </a>
-        }
-        @if (session.CanMeasure())
-        {
-            <a class="card new" asp-controller="Estates" asp-action="New">@(Model.Estates.Count == 0 ? "Add your first land" : "Add another land")</a>
-        }
-    </div>
-    @if (Model.Summary is { } sales)
-    {
-        <div class="two">
-            <section><h2 class="listhead">Overdue</h2>
-                @foreach (var a in sales.MostOverdue)
-                {
-                    <a class="rowbtn" asp-controller="Estates" asp-action="Map" asp-route-id="@a.Parcels[0].EstateId" asp-route-plot="@a.Parcels[0].LandId"><span><b>@a.SubscriberName</b><br />@Display.Parcels(a), @Display.EstateOf(a)</span><b>@Display.Naira(a.Overdue)</b></a>
-                }
-                @if (sales.MostOverdue.Count == 0)
-                {
-                    <p class="empty">Nobody is behind on their payments.</p>
-                }
-            </section>
-            <section><h2 class="listhead">Latest payments</h2>
-                @foreach (var p in Model.Latest)
-                {
-                    <a class="rowbtn @(p.VoidedAt is null ? "" : "off")" asp-controller="Payments" asp-action="Index" asp-route-id="@p.Id"><span><b>@p.Payer.Name</b><br />@Display.Method(p.Method), @Display.Day(p.PaidOn), for @p.LandReferences[0]@(p.LandReferences.Count > 1 ? $" and {p.LandReferences.Count - 1} more" : "")</span><b>@Display.Naira(p.Amount)</b></a>
-                }
-                @if (Model.Latest.Count == 0)
-                {
-                    <p class="empty">No payments recorded yet.</p>
-                }
-            </section>
+    <section class="hero">
+        <div class="say">
+            <div><div class="soft">@Display.Day(Display.Today)</div><h1>@Display.Greeting, @user.FullName</h1></div>
+            @if (months is not null)
+            {
+                <div class="row" style="align-items: flex-end; gap: 14px 40px"><div><div class="soft">Received in @months[^1].Month.ToString("MMMM", System.Globalization.CultureInfo.InvariantCulture)</div><div class="sum">@Display.Naira(months[^1].Amount)</div></div>
+                <div class="then">So far. @months[^2].Month.ToString("MMMM", System.Globalization.CultureInfo.InvariantCulture) brought @Display.Short(months[^2].Amount)</div></div>
+            }
+            <div class="quick">@foreach (var q in quick) { <a href="@q.Url">@Icon(q.Icon, 24)@q.Text</a> }</div>
         </div>
+        @if (best is not null)
+        {
+            var free = best.Detail.Allotments.Count(a => a.Availability == "Available");
+            <a class="view" asp-controller="Estates" asp-action="Map" asp-route-id="@best.Detail.Land.Id"><div class="map" data-still="hero" data-fill="1" data-label="Map of @Display.NameOf(best.Detail.Land)"></div>
+                <span>@Display.NameOf(best.Detail.Land)<br /><span>@(best.Detail.Allotments.Count == 0 ? "Not divided yet" : $"{free} of {Display.Count(best.Detail.Allotments.Count, "plot")} still open")</span></span></a>
+            <script type="application/json" id="hero">@Json.Serialize(best.Map)</script>
+        }
+    </section>
+    @if (Model.Summary is { } s && Model.Report is { } report)
+    {
+        <section class="kpis" aria-label="Sales so far">
+            <a class="card" asp-controller="Payments" asp-action="Index"><span class="tile land">@Icon("money", 22)</span><span><span class="mute">Received so far</span><span class="v">@Display.Short(s.Paid)</span><span class="sm">@Display.Count(report.Payments, "payment")</span></span></a>
+            <a class="card" asp-controller="Allocations" asp-action="Index"><span class="tile plum">@Icon("allot", 22)</span><span><span class="mute">Still to be paid</span><span class="v">@Display.Short(s.Balance)</span><span class="sm">by @Display.Count(s.Subscribers, "subscriber")</span></span></a>
+            <a class="card" asp-controller="Allocations" asp-action="Overdue"><span class="tile red">@Icon("late", 22)</span><span><span class="mute">Overdue now</span><span class="v">@Display.Short(s.Overdue)</span><span class="sm">@Display.Count(Model.Work.Overdue, "allocation")</span></span></a>
+            <a class="card" asp-controller="Estates" asp-action="Index"><span class="tile gold">@Icon("map", 22)</span><span><span class="mute">Land still to sell</span><span class="v">@Display.Count(s.AvailableParcels, "plot")</span><span class="sm">@Display.Number(s.AvailableSquareMetres / Display.Acre) acres in all</span></span></a>
+        </section>
+    }
+    <div class="two">
+        @if (Model.Report is { } r)
+        {
+            <section class="card pad stack"><div class="between"><h2>Money received each month</h2><a class="link" asp-controller="Reports" asp-action="Index">See reports</a></div><partial name="_Chart" model="r.Months" /></section>
+        }
+        <section class="card pad"><div class="between" style="padding-bottom: 8px"><h2>Waiting for you</h2>@if (waiting > 0) { <span class="pill red">@Display.Count(waiting, "thing")</span> }</div><partial name="_Work" model="Model.Work" /></section>
+    </div>
+    <section class="stack"><div class="between"><h2>Your estates</h2><a class="link" asp-controller="Estates" asp-action="Index">All estates</a></div>
+        @if (Model.Estates.Count == 0)
+        {
+            <div class="card pad stack" style="align-items: flex-start"><p>No land has been added yet.</p>@if (session.CanMeasure()) { <a class="btn" asp-controller="Estates" asp-action="New">@Icon("plus", 18) Add your first land</a> }</div>
+        }
+        <partial name="_EstateCards" model="Model.Estates.Take(3).ToList()" />
+    </section>
+    @if (Model.Summary is not null)
+    {
+        <section class="card pad"><div class="between"><h2>Latest payments</h2><a class="link" asp-controller="Payments" asp-action="Index">All payments</a></div>
+        @foreach (var p in Model.Latest)
+        {
+            <a class="rowbtn @(p.VoidedAt is null ? "" : "off")" asp-controller="Payments" asp-action="Index" asp-route-id="@p.Id"><span class="av @Display.Tone(p.Payer.Name)">@Display.Initials(p.Payer.Name)</span><span class="grow"><b>@p.Payer.Name</b><br /><span class="mute">@Display.Method(p.Method), @Display.Day(p.PaidOn), for @p.LandReferences[0]@(p.LandReferences.Count > 1 ? $" and {p.LandReferences.Count - 1} more" : "")</span></span><b>@Display.Naira(p.Amount)</b></a>
+        }
+        @if (Model.Latest.Count == 0)
+        {
+            <p class="empty">No payments recorded yet.</p>
+        }
+        </section>
     }
 </main>

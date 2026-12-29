@@ -1,0 +1,7 @@
+@model IReadOnlyList<EstateSalesDto>
+<table style="min-width: 760px"><thead><tr><th>Estate</th><th class="r">Size</th><th class="r">Plots</th><th class="r">Open</th><th class="r">Received</th><th class="r">Still to be paid</th><th class="r">Overdue</th></tr></thead><tbody>
+@foreach (var e in Model)
+{
+    <tr><td><a class="link" asp-controller="Estates" asp-action="Map" asp-route-id="@e.LandId">@(e.Name.Length > 0 ? e.Name : e.Reference)</a></td><td class="r">@(e.SquareMetres is { } m ? Display.Number(m / Display.Acre) + " acres" : "Not known")</td><td class="r">@e.Parcels</td><td class="r">@e.AvailableParcels</td><td class="r b">@Display.Naira(e.Paid)</td><td class="r">@Display.Naira(e.Balance)</td><td class="r">@Display.Naira(e.Overdue)</td></tr>
+}
+</tbody></table>

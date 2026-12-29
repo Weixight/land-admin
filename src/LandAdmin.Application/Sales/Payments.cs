@@ -18,6 +18,23 @@ public sealed class Payments(
     /// <param name="search">Part of a payment reference, a payer's or subscriber's name, or the land.</param>
     public async Task<Result<IReadOnlyList<PaymentDto>>> ListAsync(string? search, string? method, DateOnly? from, DateOnly? to, int? skip, int? take, CancellationToken ct)
     {
+        var found = Matching(search, method, from, to);
+        if (found.Error is { } error) return error;
+        return new Result<IReadOnlyList<PaymentDto>>(
+            await ToDtosAsync(found.Value!.OrderByDescending(p => p.PaidOn).ThenByDescending(p => p.CreatedAt).ThenBy(p => p.Id).Page(skip, take), ct), null);
+    }
+
+    /// <summary>How many payments a search finds, and what they come to. Cancelled payments are not counted.</summary>
+    public async Task<Result<PaymentTotalDto>> TotalAsync(string? search, string? method, DateOnly? from, DateOnly? to, CancellationToken ct)
+    {
+        var found = Matching(search, method, from, to);
+        if (found.Error is { } error) return error;
+        var counted = found.Value!.Where(p => p.VoidedAt == null);
+        return new PaymentTotalDto(await counted.CountAsync(ct), await counted.SumAsync(p => p.Amount, ct));
+    }
+
+    private Result<IQueryable<Payment>> Matching(string? search, string? method, DateOnly? from, DateOnly? to)
+    {
         IQueryable<Payment> found = db.Payments;
         if (search.Clean() is { } text)
         {
@@ -32,8 +49,7 @@ public sealed class Payments(
         }
         if (from is not null) found = found.Where(p => p.PaidOn >= from);
         if (to is not null) found = found.Where(p => p.PaidOn <= to);
-        return new Result<IReadOnlyList<PaymentDto>>(
-            await ToDtosAsync(found.OrderByDescending(p => p.PaidOn).ThenByDescending(p => p.CreatedAt).ThenBy(p => p.Id).Page(skip, take), ct), null);
+        return new Result<IQueryable<Payment>>(found, null);
     }
 
     public async Task<Result<AllocationDetailDto>> OfAllocationAsync(Guid allocationId, CancellationToken ct)

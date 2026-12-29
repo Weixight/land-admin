@@ -1,0 +1,25 @@
+@* What waits for someone: on the front page and under the bell. *@
+@model WorkWaitingDto
+@{
+    var session = ViewData[nameof(ApiSession)] as ApiSession;
+}
+@if (Model.ReadyToAllot > 0)
+{
+    <a class="rowbtn" asp-controller="Allocations" asp-action="Index" asp-route-id="" asp-route-state="Ready"><span class="tile md land">@Icon("check")</span><span class="grow"><b>@Display.Count(Model.ReadyToAllot, "reservation") fully paid</b><br /><span class="mute">Ready to be allotted: @string.Join(", ", Model.ReadyNames)</span></span><span class="do">@(session.CanSell() ? "Allot" : "See")</span></a>
+}
+@if (Model.SurveysToSign > 0)
+{
+    <a class="rowbtn" asp-controller="Surveys" asp-action="Index" asp-route-id=""><span class="tile md teal">@Icon("survey")</span><span class="grow"><b>@Display.Count(Model.SurveysToSign, "survey") to check and sign</b><br /><span class="mute">@string.Join(", ", Model.SurveyLands)</span></span><span class="do">@(session.CanSign() ? "Review" : "See")</span></a>
+}
+@if (Model.Overdue > 0)
+{
+    <a class="rowbtn" asp-controller="Allocations" asp-action="Overdue" asp-route-id=""><span class="tile md red">@Icon("late")</span><span class="grow"><b>@Display.Count(Model.Overdue, "allocation is overdue", "allocations are overdue")</b><br /><span class="mute">The most: @Model.MostOverdueName, @Display.Naira(Model.MostOverdueAmount)</span></span><span class="do">Follow up</span></a>
+}
+@foreach (var p in Model.PlansToFinish.Take(3))
+{
+    <a class="rowbtn" asp-controller="Surveys" asp-action="Plan" asp-route-id="@p.PlanId"><span class="tile md gold">@Icon("plan")</span><span class="grow"><b>@p.LandName has only a paper plan</b><br /><span class="mute">Finish it so plots can be drawn and sold</span></span><span class="do">Start</span></a>
+}
+@if (Model.ReadyToAllot + Model.SurveysToSign + Model.Overdue + Model.PlansToFinish.Count == 0)
+{
+    <p class="empty">Nothing is waiting for you.</p>
+}

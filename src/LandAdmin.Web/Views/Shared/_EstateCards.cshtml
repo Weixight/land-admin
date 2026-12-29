@@ -1,0 +1,40 @@
+@model IReadOnlyList<EstateCard>
+@{
+    var n = 0;
+}
+<div class="grid3">
+@foreach (var e in Model)
+{
+    var land = e.Detail.Land;
+    var plots = e.Detail.Allotments;
+    var id = "card" + n++;
+    var size = Display.SizeOf(land);
+    var farm = plots.Count > 0 && plots.All(p => p.Use is "Farmland" or "Reserved") && plots.Any(p => p.Use == "Farmland");
+    var free = plots.Where(p => p.Availability == "Available").ToList();
+    double Share(params string[] states) => plots.Count == 0 ? 0 : 100 * plots.Where(p => states.Contains(Display.State(p))).Sum(Display.SizeOf) / Math.Max(1, plots.Sum(Display.SizeOf));
+    <a class="card estate" asp-controller="Estates" asp-action="Map" asp-route-id="@land.Id">
+        <div class="map" data-still="@id" data-fill="1" data-label="Map of @Display.NameOf(land)">@if (plots.Count > 0) { <span class="pill">@(farm ? "Farm estate" : "Plots")</span> }</div>
+        <script type="application/json" id="@id">@Json.Serialize(e.Map)</script>
+        <div class="text"><div class="between"><b>@Display.NameOf(land)</b>@Icon("right", 18)</div>
+            <div class="meter" aria-hidden="true"><i style="@Display.Width(Share("paid", "held"))"></i><i style="@Display.Width(Share("paying", "late"))"></i></div>
+            <span>
+            @if (farm)
+            {
+                <text>@Display.Number(size / Display.Acre) acres, @Display.Number(free.Sum(Display.SizeOf) / Display.Acre) in open parcels</text>
+            }
+            else if (plots.Count > 0)
+            {
+                <text>@(size > 0 ? Display.Number(size / Display.Acre) + " acres in " : "")@Display.Count(plots.Count, "plot"), @free.Count still open</text>
+            }
+            else if (e.Map.Boundary.Count > 0)
+            {
+                <text>@Display.Number(size / Display.Acre) acres, not divided yet</text>
+            }
+            else
+            {
+                <text>No digital boundary yet</text>
+            }
+            </span></div>
+    </a>
+}
+</div>

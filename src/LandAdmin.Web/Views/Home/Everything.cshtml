@@ -1,0 +1,38 @@
+@model IReadOnlyList<LandDto>
+@{
+    ViewData["Title"] = "Everything the app does";
+    ViewData["Nav"] = "all";
+    var session = ViewData[nameof(ApiSession)] as ApiSession;
+    var (sell, sees, measure, admin) = (session.CanSell(), session.SeesSales(), session.CanMeasure(), session.IsAdmin());
+    var one = Model.MaxBy(l => l.AllotmentCount);
+    string? map = one is null ? Url.Action("Index", "Estates") : Url.Action("Map", "Estates", new { id = one.Id });
+    string? To(string action, string controller, object? with = null) => Url.Action(action, controller, with);
+    // Each line is shown to the people whose role opens it.
+    var groups = new (string Icon, string Tone, string Title, (string Text, string? Url, bool Open)[] Lines)[]
+    {
+        ("map", "land", "Land and maps", [("See every estate on a map", To("Index", "Estates"), true), ("Find a plot and who holds it", map, true), ("Add a piece of land", To("New", "Estates"), measure),
+            ("Divide land into plots and roads", "/estates/divide", measure), ("Cut an exact number of acres", To("Allot", "Allocations"), sell), ("Set your own plot sizes", To("Index", "PlotSizes"), admin), ("Beacon corners and coordinates", map, true)]),
+        ("survey", "teal", "Surveys and paper plans", [("Check and sign a survey", To("Index", "Surveys"), session.CanSign()), ("Send a survey back", To("Index", "Surveys"), session.CanSign()), ("See surveys from the field", To("Index", "Surveys"), !session.CanSign()),
+            ("Upload a paper plan", To("NewPlan", "Surveys"), measure), ("Trace the corners of a plan", To("Plans", "Surveys"), measure), ("Type bearings and distances", To("Plans", "Surveys"), measure), ("See every paper plan", To("Plans", "Surveys"), true)]),
+        ("allot", "plum", "Allocations and subscribers", [("Reserve or allot land", To("Allot", "Allocations"), sell), ("See all allocations by state", To("Index", "Allocations"), sees), ("Allocation and reservation letters", To("Index", "Allocations"), sees),
+            ("Allot a reservation", To("Index", "Allocations", new { state = "Reserved" }), sell), ("Cancel an allocation, with a reason", To("Index", "Allocations"), sell), ("Add a subscriber", To("New", "Subscribers"), sell), ("Find or change a subscriber", To("Index", "Subscribers"), sees)]),
+        ("money", "gold", "Payments", [("Record a payment with its reference", To("New", "Payments"), sell), ("Record someone paying for a subscriber", To("New", "Payments"), sell), ("Attach proof of payment", To("New", "Payments"), sell),
+            ("Search payments by method or date", To("Index", "Payments"), sees), ("Print a receipt", To("Index", "Payments"), sees), ("Cancel a wrong payment, with a reason", To("Index", "Payments"), session.CanVoid()),
+            ("See everyone who is overdue", To("Overdue", "Allocations"), sees), ("Send a payment reminder", To("Overdue", "Allocations"), sell)]),
+        ("build", "slate", "Company", [("Reports", To("Index", "Reports"), sees), ("Give and remove roles", To("Index", "Team"), admin), ("See what each role can do", To("Index", "Team"), admin), ("Read the activity log", To("Index", "Activity"), session.CanVoid()),
+            ("Search everything from one box", To("Search", "Home"), true), ("Switch between companies", To("Index", "Account"), true), ("Confirm your phone number", To("Index", "Account"), true)]),
+    };
+    string[] phone = ["Measure land with a survey device", "Find a corner and place its beacon", "Photograph a paper plan", "Allot land and record payments on site", "Subscribers see their own land"];
+}
+<main class="page">
+    <partial name="_Title" model='("all", "slate", "Everything the app does", "Each line opens that part of the app.")' />
+    <div class="grid3 start">
+    @foreach (var g in groups.Where(g => g.Lines.Any(l => l.Open)))
+    {
+        <section class="card pad"><div class="row tight" style="padding-bottom: 8px"><span class="tile @g.Tone">@Icon(g.Icon, 22)</span><h2>@g.Title</h2></div>
+            @foreach (var l in g.Lines.Where(l => l.Open)) { <a class="rowbtn low" href="@l.Url"><span class="grow">@l.Text</span>@Icon("right", 16)</a> }</section>
+    }
+        <section class="card pad"><div class="row tight" style="padding-bottom: 8px"><span class="tile teal">@Icon("phone", 22)</span><h2>On the phone app</h2></div>
+            @foreach (var t in phone) { <div class="kv"><span>@t</span></div> }</section>
+    </div>
+</main>

@@ -151,7 +151,17 @@ class ApiClient {
       Subscriber.fromJson(await _tenant('POST', 'subscribers',
           {'kind': isCompany ? 'Organisation' : 'Individual', 'name': name, 'phone': phone, 'nextOfKinName': kinName, 'nextOfKinPhone': kinPhone}) as Map<String, dynamic>);
 
-  Future<List<Allocation>> allocations() async => _all(await _tenant('GET', 'allocations?take=200'), Allocation.fromJson);
+  /// [status] is Reserved, Ready, Allotted or Cancelled. Ready ones are reserved and fully paid for.
+  Future<List<Allocation>> allocations({String search = '', String? status, int take = 200}) async =>
+      _all(await _tenant('GET', 'allocations?take=$take&search=${Uri.encodeQueryComponent(search)}${status == null ? '' : '&status=$status'}'), Allocation.fromJson);
+
+  /// Money received since the first of this month, in Nigeria.
+  Future<double> receivedThisMonth() async => ((((await _tenant('GET', 'sales/report') as Map)['months'] as List).last as Map)['amount'] as num).toDouble();
+
+  Future<WorkWaiting> work() async => WorkWaiting.fromJson(await _tenant('GET', 'work') as Map<String, dynamic>);
+  Future<List<LateAllocation>> overdue() async => _all(await _tenant('GET', 'sales/overdue'), LateAllocation.fromJson);
+  Future<Reminder> reminder(String allocationId) async => Reminder.fromJson(await _tenant('GET', 'allocations/$allocationId/reminder') as Map<String, dynamic>);
+  Future<void> sendReminder(String allocationId) => _tenant('POST', 'allocations/$allocationId/reminder');
 
   Future<(Allocation, List<Payment>)> allocation(String id) async {
     final j = await _tenant('GET', 'allocations/$id') as Map<String, dynamic>;

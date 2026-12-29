@@ -134,11 +134,7 @@ class _ReceiverScreenState extends State<ReceiverScreen> {
 
   static const _gap = SizedBox(height: 12);
 
-  Widget _part(String title, List<Widget> children) => Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: Palette.panel, borderRadius: BorderRadius.circular(8)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text(title, style: Type.h3), const SizedBox(height: 4), ...children]),
-      );
+  Widget _part(String title, List<Widget> children) => Panel([Text(title, style: Type.h3), const SizedBox(height: 4), ...children]);
 
   List<Widget> _choices(SurveyEquipment e) => [
         const Text('Turn the receiver on and keep it near the phone. Any brand works if it supports RTK and sends NMEA positions.'),

@@ -1,0 +1,20 @@
+@model ReceiptModel
+@{
+    var (p, a) = (Model.Payment, Model.Allocation);
+    ViewData["Title"] = "Receipt " + Display.ReceiptNumber(p);
+    ViewData["Nav"] = "payments";
+}
+<main class="page tight">
+<a class="link back no-print" asp-action="Index" asp-route-id="@p.Id">@Icon("left", 18) Back to the payment</a>
+<div class="beside">
+    <article class="sheet">
+        <div class="head"><b style="font-size: 20px">@Model.Workspace.Tenant.Branding.AgencyName</b><div class="sm r">@Display.ReceiptNumber(p)<br />@Display.Day(Display.Today)</div></div>
+        <h1>Receipt</h1>
+        <div class="big" style="font-size: 34px">@Display.Naira(p.Amount)</div>
+        <p>Received from <b>@p.Payer.Name</b> on @Display.Day(p.PaidOn) by @Display.Method(p.Method).ToLowerInvariant()@(p.Reference is null ? "" : ", reference " + p.Reference).</p>
+        <div><div class="kv"><span>For</span><b>@Display.Parcels(a), @Display.EstateOf(a)</b></div><div class="kv"><span>Held by</span><b>@a.SubscriberName</b></div><div class="kv"><span>Agreed price</span><b>@Display.Naira(a.Price)</b></div><div class="kv"><span>Paid to date</span><b>@Display.Naira(a.Paid)</b></div><div class="kv"><span>Balance on @Display.Day(Display.Today)</span><b>@Display.Naira(Math.Max(0, a.Balance))</b></div><div class="kv"><span>Recorded by</span><b>@p.RecordedByName</b></div></div>
+        <div class="signs"><span>For the company</span></div>
+    </article>
+    <aside class="card pad narrow stack no-print"><h2>Give this to the payer</h2><p>Print it, or choose “Save as PDF” in the print window to send it.</p><button type="button" class="btn" data-print>@Icon("print", 18) Print or save as PDF</button></aside>
+</div>
+</main>

@@ -1,0 +1,27 @@
+@model List<SearchHitDto>
+@{
+    ViewData["Title"] = "Search";
+    var part = Context.Request.Headers.XRequestedWith == "fetch";
+    var text = ViewData["Query"] as string;
+    string? Link(SearchHitDto h) => h.Kind switch
+    {
+        "Estate" => Url.Action("Map", "Estates", new { id = h.Id }), "Land" => Url.Action("Map", "Estates", new { id = h.ParentId, plot = h.Id }),
+        "Subscriber" => Url.Action("Index", "Subscribers", new { id = h.Id }), _ => Url.Action("Index", "Payments", new { id = h.Id }),
+    };
+    static (string, string) Look(SearchHitDto h) => h.Kind switch { "Estate" => ("map", "land"), "Land" => ("pin", "land"), "Subscriber" => ("people", "plum"), _ => ("money", "gold") };
+}
+@if (part) { Hits(); } else {
+<main class="page"><partial name="_Title" model='("search", "slate", "Search", "Plots, estates, subscribers and payment references in one place.")' />
+    <section class="card pad" style="max-width: 900px">@{ Hits(); }</section></main>
+}
+@{ void Hits() {
+    foreach (var h in Model)
+    {
+        var (icon, tone) = Look(h);
+        <a class="rowbtn" href="@Link(h)"><span class="tile md @tone">@Icon(icon)</span><span class="grow"><b>@h.Title</b><br /><span class="mute">@h.Detail</span></span><span class="mute">@h.Note</span></a>
+    }
+    if (Model.Count == 0)
+    {
+        <p style="padding: 14px 0">@(text is null || text.Trim().Length < 2 ? "Type at least two letters or numbers in the box at the top of the page." : "Nothing matches. Try a plot number, a name, a phone number or a reference.")</p>
+    }
+} }

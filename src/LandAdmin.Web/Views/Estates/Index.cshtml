@@ -1,0 +1,19 @@
+@model EstatesModel
+@{
+    ViewData["Title"] = "Estates";
+    ViewData["Nav"] = "estates";
+    var session = ViewData[nameof(ApiSession)] as ApiSession;
+}
+<main class="page">
+    <div class="between"><partial name="_Title" model='("map", "land", "Estates", "Every piece of land the company holds. Open one to see its map.")' />
+        <div class="row">@if (session.CanMeasure()) { <a class="ghost" asp-action="New">@Icon("plus", 18) Add land</a> }@if (session.CanSell()) { <a class="btn" asp-controller="Allocations" asp-action="Allot">Allot land</a> }</div></div>
+    <partial name="_EstateCards" model="Model.Estates" />
+    @if (Model.Estates.Count == 0)
+    {
+        <section class="card pad"><p>No land has been added yet. Add an estate or a farm, then give it a boundary from its paper plan or a survey.</p></section>
+    }
+    else if (Model.Sales is not null)
+    {
+        <section class="card tablewrap"><partial name="_EstateTable" model="Model.Sales" /></section>
+    }
+</main>

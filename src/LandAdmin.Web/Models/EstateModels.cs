@@ -4,12 +4,23 @@ namespace LandAdmin.Web.Models;
 
 public sealed record EstateCard(LandDetailDto Detail, MapData Map);
 
-/// <param name="Summary">Empty for people who don't see sales.</param>
-public sealed record EstatesModel(IReadOnlyList<EstateCard> Estates, SalesSummaryDto? Summary, IReadOnlyList<PaymentDto> Latest);
+/// <param name="Summary">Empty for people who don't see sales, like the two after it.</param>
+public sealed record OverviewModel(IReadOnlyList<EstateCard> Estates, WorkWaitingDto Work, SalesSummaryDto? Summary, SalesReportDto? Report, IReadOnlyList<PaymentDto> Latest);
+
+/// <param name="Sales">Empty for people who don't see sales.</param>
+public sealed record EstatesModel(IReadOnlyList<EstateCard> Estates, IReadOnlyList<EstateSalesDto>? Sales);
+
+/// <param name="State">Reserved, Ready, Allotted or Cancelled, or empty for all.</param>
+public sealed record AllocationsModel(string? State, string? Search, int Take, AllocationCountsDto Counts, IReadOnlyList<AllocationDto> List, bool More);
+public sealed record ReceiptModel(PaymentDto Payment, AllocationDto Allocation, WorkspaceDto Workspace);
+public sealed record ReminderModel(Guid Allocation, ReminderDto Reminder);
+public sealed record SurveysModel(IReadOnlyList<SurveyRecordDto> Records, SurveyDto? Open, MapData? Map);
+public sealed record DivideModel(EstateCard Card, IReadOnlyList<LandDto> Others);
+public sealed record AccountModel(UserProfile User, WorkspaceDto? Workspace, IReadOnlyList<WorkspaceDto> Workspaces);
 
 /// <param name="Unplaced">Pieces with no position, which the map can't show.</param>
 public sealed record EstateModel(
-    LandDetailDto Detail, MapData Map, IReadOnlyList<LandDto> Unplaced, SalesSummaryDto? Summary, IReadOnlyList<SurveyRecordDto> Records, PlotModel? Selected);
+    IReadOnlyList<LandDto> Estates, LandDetailDto Detail, MapData Map, IReadOnlyList<LandDto> Unplaced, SalesSummaryDto? Summary, IReadOnlyList<SurveyRecordDto> Records, PlotModel? Selected);
 
 /// <summary>One piece of land in the panel beside the map.</summary>
 public sealed record PlotModel(LandDto Land, AllocationDetailDto? Held);
@@ -85,7 +96,7 @@ public sealed class SubscriberForm
 }
 
 /// <param name="Allocation">What the open payment was for, as it stands now.</param>
-public sealed record PaymentsModel(string? Search, string? Method, int Take, IReadOnlyList<PaymentDto> List, bool More, PaymentDto? Open, AllocationDto? Allocation);
+public sealed record PaymentsModel(string? Search, string? Method, DateOnly? From, DateOnly? To, int Take, PaymentTotalDto Total, IReadOnlyList<PaymentDto> List, bool More, PaymentDto? Open, AllocationDto? Allocation);
 
 public sealed class PaymentForm
 {

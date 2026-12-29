@@ -1,10 +1,15 @@
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
 import 'screens/account_screens.dart';
 import 'screens/allot_screen.dart';
+import 'screens/home_screen.dart';
 import 'screens/land_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/more_screen.dart';
 import 'screens/my_land_screen.dart';
+import 'screens/sales/allocations_screen.dart';
+import 'screens/sales/overdue_screen.dart';
 import 'screens/sales/payments_screen.dart';
 import 'screens/sales/record_payment_screen.dart';
 import 'screens/sales/subscribers_screen.dart';
@@ -39,16 +44,24 @@ GoRouter buildRouter(Session session) => GoRouter(
         GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
         GoRoute(path: '/verify-phone', builder: (_, _) => const VerifyPhoneScreen()),
         GoRoute(path: '/my-land', builder: (_, _) => const MyLandScreen()),
-        GoRoute(path: '/team', builder: (_, _) => const TeamScreen()),
         StatefulShellRoute.indexedStack(
           builder: (_, _, shell) => EstateShell(shell),
           branches: [
+            StatefulShellBranch(routes: [GoRoute(path: '/home', builder: (_, _) => const HomeScreen())]),
             StatefulShellBranch(routes: [
               GoRoute(path: '/land', builder: (_, s) => LandScreen(estateId: s.uri.queryParameters['estate'], plotId: s.uri.queryParameters['plot'])),
             ]),
             StatefulShellBranch(routes: [GoRoute(path: '/survey', builder: (_, _) => const SurveyHubScreen())]),
             StatefulShellBranch(routes: [GoRoute(path: '/payments', builder: (_, _) => const PaymentsScreen())]),
-            StatefulShellBranch(routes: [GoRoute(path: '/subscribers', builder: (_, _) => const SubscribersScreen())]),
+            StatefulShellBranch(routes: [
+              GoRoute(path: '/more', builder: (_, _) => const MoreScreen(), routes: [
+                GoRoute(path: 'subscribers', builder: (_, _) => const SubscribersScreen()),
+                GoRoute(path: 'allocations', builder: (_, s) => AllocationsScreen(key: ValueKey(s.uri.query), status: s.uri.queryParameters['status'])),
+                GoRoute(path: 'overdue', builder: (_, _) => const OverdueScreen()),
+                GoRoute(path: 'team', builder: (_, _) => const TeamScreen()),
+                GoRoute(path: 'account', builder: (_, _) => const AccountScreen()),
+              ]),
+            ]),
           ],
         ),
         GoRoute(path: '/land/:id/allot', builder: (_, s) => AllotScreen(landId: s.pathParameters['id']!)),

@@ -1,11 +1,11 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:land_admin/main.dart';
 import 'package:land_admin/state/session.dart';
 import 'package:land_admin/widgets/estate_map.dart';
-import 'package:material_ui/material_ui.dart';
 
 import 'fakes.dart';
 
@@ -27,11 +27,16 @@ void main() {
     await tap(tester, byKey('sign-in'));
   }
 
-  testWidgets('signing in opens the estate on its map', (tester) async {
+  testWidgets('signing in opens the day\'s start, and Land opens the map', (tester) async {
     await signIn(tester, estateApi(), 'Password123');
+    expect(find.text('Greenfield Estate'), findsOneWidget);
+    expect(find.text('₦2.9 million'), findsOneWidget);
+    expect(find.text('1 reservation fully paid'), findsOneWidget);
+    expect(find.text('Sade Sample'), findsOneWidget);
+    await tap(tester, byKey('tab-1'));
     expect(find.byType(EstateMapView), findsOneWidget);
     expect(find.text('Palm Court'), findsWidgets);
-    expect(byKey('tab-3'), findsOneWidget);
+    expect(byKey('tab-4'), findsOneWidget);
   });
 
   testWidgets('a wrong password shows the reason and stays on sign in', (tester) async {
@@ -43,9 +48,15 @@ void main() {
   testWidgets('a surveyor sees land and surveys, but no payments or subscribers', (tester) async {
     final api = estateApi(roles: ['SurveyOfficer']);
     await openApp(tester, api);
-    expect(byKey('tab-1'), findsOneWidget);
-    expect(byKey('tab-2'), findsNothing);
+    expect(byKey('tab-2'), findsOneWidget);
     expect(byKey('tab-3'), findsNothing);
+    expect(byKey('job-Allot land'), findsNothing);
+    expect(byKey('job-Measure land'), findsOneWidget);
+    expect(find.textContaining('Received in'), findsNothing);
+    await tap(tester, byKey('tab-4'));
+    expect(byKey('more-overdue'), findsNothing);
+    expect(byKey('more-team'), findsNothing);
+    await tap(tester, byKey('tab-1'));
     await tapPlot(tester, east: true);
     expect(byKey('measure-plot'), findsOneWidget);
     expect(byKey('allot'), findsNothing);
@@ -54,6 +65,7 @@ void main() {
 
   testWidgets('tapping a plot shows who holds it, and never the last plot\'s money', (tester) async {
     await openApp(tester, estateApi());
+    await tap(tester, byKey('tab-1'));
     await tapPlot(tester, east: false);
     expect(find.text('A1'), findsOneWidget);
     expect(find.text('₦1,200,000 left'), findsOneWidget);
@@ -77,6 +89,7 @@ void main() {
         return FakeApi.json(allocation, 201);
       });
     await openApp(tester, api);
+    await tap(tester, byKey('tab-1'));
     await tapPlot(tester, east: true);
     await tap(tester, byKey('allot'));
     await tap(tester, byKey('save'));
@@ -104,6 +117,7 @@ void main() {
             : FakeApi.json({'title': 'Conflict', 'detail': 'Reference TRF-778 is already on another payment.'}, 409);
       });
     await openApp(tester, api);
+    await tap(tester, byKey('tab-1'));
     await tapPlot(tester, east: false);
     await tap(tester, byKey('pay'));
     expect(find.text('₦1,200,000'), findsWidgets);
@@ -125,7 +139,7 @@ void main() {
 
   testWidgets('the payments list opens a payment\'s payer and reference', (tester) async {
     await openApp(tester, estateApi());
-    await tap(tester, byKey('tab-2'));
+    await tap(tester, byKey('tab-3'));
     await tap(tester, find.text('Sade Sample'));
     expect(find.text('TRF-778'), findsOneWidget);
     expect(find.text('First Bank'), findsOneWidget);
@@ -141,14 +155,76 @@ void main() {
     expect(api.requests.where((r) => r.url.path.startsWith('/api/tenant/')), isEmpty);
   });
 
+  testWidgets('Home leads to what is waiting', (tester) async {
+    final api = estateApi();
+    await openApp(tester, api);
+    await tap(tester, find.text('1 reservation fully paid'));
+    expect(find.text('Allocations'), findsOneWidget);
+    expect(find.text('60%'), findsOneWidget);
+    expect(api.requests.lastWhere((r) => r.url.path.endsWith('/allocations')).url.queryParameters['status'], 'Ready');
+    await tap(tester, find.text('Everything else'));
+    await tap(tester, byKey('more-allocations'));
+    expect(api.requests.lastWhere((r) => r.url.path.endsWith('/allocations')).url.queryParameters['status'], isNull);
+    // One of them opens on the map.
+    await tap(tester, find.text('Bello Sample'));
+    expect(find.text('₦1,200,000 left'), findsOneWidget);
+  });
+
+  for (final connected in [false, true]) {
+    testWidgets('a late subscriber is reminded ${connected ? 'by SMS' : 'with a message to copy when no SMS service is connected'}', (tester) async {
+      var sent = 0;
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+        return null;
+      });
+      const words = 'Dear Bello Sample, NGN 400,000 is late.';
+      Object reminder([String? at]) => {'phone': '+2348000000002', 'message': words, 'canSend': connected, 'remindedAt': at};
+      final api = estateApi()
+        ..on('GET', '/api/tenant/allocations/al-1/reminder', (_) => FakeApi.json(reminder()))
+        ..on('POST', '/api/tenant/allocations/al-1/reminder', (_) {
+          sent++;
+          return FakeApi.json(reminder('2026-12-29T10:00:00Z'));
+        });
+      await openApp(tester, api);
+      await tap(tester, byKey('tab-4'));
+      await tap(tester, byKey('more-overdue'));
+      expect(find.text('33 days late'), findsOneWidget);
+      await tap(tester, byKey('remind-al-1'));
+      expect(find.text(words), findsOneWidget);
+      expect(sent, 0);
+      if (connected) {
+        await tap(tester, byKey('send-reminder'));
+        expect(sent, 1);
+        expect(find.text(words), findsNothing);
+      } else {
+        expect(byKey('send-reminder'), findsNothing);
+        await tap(tester, byKey('copy-reminder'));
+        expect(copied, words);
+        expect(sent, 0);
+      }
+    });
+  }
+
+  testWidgets('signing out from More goes back to sign in', (tester) async {
+    await openApp(tester, estateApi());
+    await tap(tester, byKey('tab-4'));
+    await tap(tester, byKey('sign-out'));
+    expect(byKey('sign-in'), findsOneWidget);
+  });
+
   testWidgets('small phones and large text fit', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.5;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await openApp(tester, estateApi(), size: const Size(340, 640));
-    for (final tab in ['tab-1', 'tab-2', 'tab-3']) {
-      await tap(tester, byKey(tab));
+    for (final page in ['tab-1', 'tab-2', 'tab-3', 'tab-4', 'more-subscribers', 'tab-4', 'more-allocations', 'tab-4', 'more-overdue', 'remind-al-1']) {
+      await tap(tester, byKey(page));
+      // A second tap on a tab goes back to its first page.
+      if (page == 'tab-4') await tap(tester, byKey(page));
     }
-    await tap(tester, byKey('tab-2'));
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tap(tester, byKey('tab-3'));
     await tap(tester, byKey('record'));
     expect(tester.takeException(), isNull);
   });

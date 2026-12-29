@@ -1,0 +1,37 @@
+@model AccountModel
+@{
+    ViewData["Title"] = "Your account";
+    ViewData["Nav"] = "account";
+    var u = Model.User;
+}
+<main class="page">
+    <partial name="_Title" model='("shield", "slate", "Your account", "Your details, your phone number and the companies you belong to.")' />
+    <div class="grid3 start">
+        <section class="card pad"><h2>Your details</h2><div class="kv"><span>Name</span><b>@u.FullName</b></div><div class="kv"><span>Email</span><b>@u.Email</b></div><div class="kv"><span>Phone</span><b>@(u.PhoneNumber ?? "Not given")</b></div>
+            @if (Model.Workspace is { } ws)
+            {
+                <div class="kv"><span>Role here</span><b>@string.Join(", ", ws.Roles.Where(RoleLabels.Staff.Contains).Select(RoleLabels.For))</b></div>
+            }
+        </section>
+        <section class="card pad stack" style="align-items: flex-start"><h2>Your phone number</h2>
+            @if (u.PhoneConfirmed)
+            {
+                <p>Your number is confirmed. Any land an estate holds for this number is under My land.</p><a class="ghost" asp-controller="MyLand" asp-action="Index">Open My land</a>
+            }
+            else
+            {
+                <p>Confirm it with a code we send by SMS. It proves the number is yours, so your own land can be shown to you.</p><a class="btn" asp-action="VerifyPhone">Confirm my number</a>
+            }
+        </section>
+        @if (Model.Workspaces.Count > 0)
+        {
+            <section class="card pad"><h2>Companies</h2>
+            @foreach (var w in Model.Workspaces)
+            {
+                <form asp-controller="Home" asp-action="Select" method="post"><input type="hidden" name="slug" value="@w.Tenant.Slug" /><button type="submit" class="rowbtn"><span class="av @Display.Tone(w.Tenant.Name)">@Display.Initials(w.Tenant.Name)</span><span class="grow"><b>@w.Tenant.Name</b><br /><span class="mute">@string.Join(", ", w.Roles.Where(RoleLabels.Staff.Contains).Select(RoleLabels.For))</span></span><span class="do">@(w.Tenant.Slug == Model.Workspace?.Tenant.Slug ? "Open now" : "Switch")</span></button></form>
+            }
+            </section>
+        }
+    </div>
+    <form asp-action="Logout" method="post"><button type="submit" class="ghost">@Icon("out", 18) Sign out</button></form>
+</main>

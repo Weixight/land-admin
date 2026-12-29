@@ -102,7 +102,7 @@ class _MyLandScreenState extends State<MyLandScreen> {
               ]),
               Container(
                 padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(color: Palette.plum, borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(color: Palette.plumDeep, borderRadius: BorderRadius.circular(16)),
                 child: DefaultTextStyle.merge(
                   style: const TextStyle(color: Colors.white),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [

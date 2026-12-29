@@ -1,11 +1,15 @@
 @model ActivityViewModel
-@{ ViewData["Title"] = "Activity log"; }
-<main class="page narrow">
-    <div><h1>Activity log</h1><p class="mute" style="margin-top: 6px">What has been done in @Model.Workspace.Tenant.Name, newest first. Nothing here can be changed or deleted.</p></div>
-    <div class="tablewrap"><table><thead><tr><th style="width: 22%">When</th><th style="width: 24%">Who</th><th>What</th></tr></thead><tbody>
+@{
+    ViewData["Title"] = "Activity log";
+    ViewData["Nav"] = "log";
+}
+<main class="page">
+    <partial name="_Title" model='("log", "slate", "Activity log", "Everything done in the company, newest first. Nothing here can be changed or deleted.")' />
+    <section class="card pad" style="max-width: 900px">
     @foreach (var e in Model.Entries)
     {
-        <tr><td class="nowrap">@Display.Time(e.CreatedAt)</td><td class="b">@(e.ActorName ?? "The system")</td><td>@Display.Describe(e)</td></tr>
+        var (icon, tone) = Display.Look(e);
+        <div class="seen" style="align-items: flex-start"><span class="tile md @tone" style="width: 40px; height: 40px; border-radius: 12px">@Icon(icon)</span><span class="grow" style="overflow-wrap: anywhere"><b>@(e.ActorName ?? "The system")</b> @Display.Describe(e)<br /><span class="mute">@Display.Time(e.CreatedAt)</span></span></div>
     }
-    </tbody></table></div>
+    </section>
 </main>

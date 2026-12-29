@@ -1,23 +1,27 @@
 @model PlotSizesViewModel
-@{ ViewData["Title"] = "Plot sizes"; }
-<main class="page narrow">
-    <div><h1>Plot sizes</h1><p class="mute" style="margin-top: 6px">The sizes @Model.Workspace.Tenant.Name sells. The standard one is what “one plot” means on the web and the phone.</p></div>
-    <form asp-action="Add" method="post" class="box stack"><h2>Add a plot size</h2><p>Give the width and depth in feet, or the area in square metres.</p>
-        <div class="grid2"><partial name="_Fields" model="null" /><button type="submit" class="btn">Add size</button></div></form>
-    <div class="tablewrap"><table><thead><tr><th>Name</th><th class="r">Area</th><th class="r">Plots in an acre</th><th></th></tr></thead><tbody>
+@{
+    ViewData["Title"] = "Plot sizes";
+    ViewData["Nav"] = "sizes";
+    var widest = Model.Sizes.Max(s => Math.Max(s.WidthFeet ?? Math.Sqrt(s.SquareMetres) * 3.2808, s.DepthFeet ?? Math.Sqrt(s.SquareMetres) * 3.2808));
+}
+<main class="page">
+    <partial name="_Title" model='("size", "land", "Plot sizes", $"The sizes {Model.Workspace.Tenant.Name} sells. The standard one is what “one plot” means on the web and the phone.")' />
+    <div class="grid3 start" style="grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr))">
     @foreach (var s in Model.Sizes)
     {
-        <tr><td><b>@s.Name</b>@(s.IsStandard ? ", standard" : "")@if (s.WidthFeet is not null && !s.Name.Contains('×')) { <br /><span class="mute">@Display.Number(s.WidthFeet.Value, 2) × @Display.Number(s.DepthFeet!.Value, 2) ft</span> }</td>
-        <td class="r">@s.SquareMetres.ToString("#,0.##") m²</td><td class="r">@((Display.Acre / s.SquareMetres).ToString("0.##"))</td>
-        <td><details><summary class="link">Change</summary>
-            <form asp-action="Update" asp-route-id="@s.Id" method="post" class="stack" style="padding: 8px 0"><div class="grid2"><partial name="_Fields" model="s" /></div><button type="submit" class="btn">Save</button></form>
+        // Drawn on its side, to the same scale as the others.
+        var side = Math.Sqrt(s.SquareMetres) * 3.2808;
+        var (w, h) = ((s.DepthFeet ?? side) / widest * 150, (s.WidthFeet ?? side) / widest * 150);
+        <section class="card pad stack-s"><svg viewBox="0 0 180 160" style="height: 140px" aria-hidden="true"><rect x="@FormattableString.Invariant($"{90 - w / 2:0.#}")" y="@FormattableString.Invariant($"{80 - h / 2:0.#}")" width="@FormattableString.Invariant($"{w:0.#}")" height="@FormattableString.Invariant($"{h:0.#}")" fill="@(s.IsStandard ? "#DCEFD0" : "#EFE4F4")" stroke="#4B2A59" stroke-width="2" /></svg>
+            <div class="between"><h2>@s.Name</h2>@if (s.IsStandard) { <span class="pill land">Standard</span> }</div>
+            <div>@if (s.WidthFeet is not null && !s.Name.Contains('×')) { <div class="kv"><span>Sides</span><b>@Display.Number(s.WidthFeet.Value, 2) × @Display.Number(s.DepthFeet!.Value, 2) ft</b></div> }<div class="kv"><span>Area</span><b>@s.SquareMetres.ToString("#,0.##") m²</b></div><div class="kv"><span>Plots in an acre</span><b>@((Display.Acre / s.SquareMetres).ToString("0.##"))</b></div></div>
             @if (!s.IsStandard)
             {
-                <div class="row"><form asp-action="MakeStandard" asp-route-id="@s.Id" method="post"><button type="submit" class="ghost">Make standard</button></form>
-                <form asp-action="Remove" asp-route-id="@s.Id" method="post"><button type="submit" class="ghost danger" aria-label="Remove @s.Name">Remove</button></form></div>
+                <div class="row"><form asp-action="MakeStandard" asp-route-id="@s.Id" method="post"><button type="submit" class="ghost">Make standard</button></form><form asp-action="Remove" asp-route-id="@s.Id" method="post"><button type="submit" class="ghost danger" aria-label="Remove @s.Name">Remove</button></form></div>
             }
-        </details></td></tr>
+            <details><summary class="link">Change this size</summary><form asp-action="Update" asp-route-id="@s.Id" method="post" class="stack" style="padding: 8px 0"><partial name="_Fields" model="s" /><button type="submit" class="btn">Save</button></form></details></section>
     }
-    </tbody></table></div>
+        <form asp-action="Add" method="post" class="card quiet pad stack"><h2>Add a plot size</h2><p>Give the width and depth in feet, or the area in square metres.</p><partial name="_Fields" model="null" /><button type="submit" class="btn">Add size</button></form>
+    </div>
     <p class="mute sm">Changing or removing a size does not alter plots already set out.</p>
 </main>
