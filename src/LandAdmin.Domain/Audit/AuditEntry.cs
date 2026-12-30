@@ -4,15 +4,14 @@ namespace LandAdmin.Domain.Audit;
 
 /// <summary>
 /// An append-only record of who did what, when and with what remarks. Entries are never
-/// updated or deleted. TenantId is empty for platform-level actions such as creating a tenant.
+/// updated or deleted.
 /// </summary>
 public sealed class AuditEntry : Entity
 {
     private AuditEntry() { }
 
-    public AuditEntry(Guid? tenantId, Guid? actorUserId, string action, string entityType, string? entityId, string? remarks = null)
+    public AuditEntry(Guid? actorUserId, string action, string entityType, string? entityId, string? remarks = null)
     {
-        TenantId = tenantId;
         ActorUserId = actorUserId;
         Action = action;
         EntityType = entityType;
@@ -20,7 +19,6 @@ public sealed class AuditEntry : Entity
         Remarks = remarks;
     }
 
-    public Guid? TenantId { get; private set; }
     public Guid? ActorUserId { get; private set; }
     public string Action { get; private set; } = "";
     public string EntityType { get; private set; } = "";

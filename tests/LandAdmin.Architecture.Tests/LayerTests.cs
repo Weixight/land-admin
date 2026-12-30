@@ -11,7 +11,7 @@ public sealed class LayerTests
     private static readonly Assembly Domain = typeof(Domain.Common.Entity).Assembly;
     private static readonly Assembly Application = typeof(Application.DependencyInjection).Assembly;
     private static readonly Assembly Infrastructure = typeof(Infrastructure.DependencyInjection).Assembly;
-    private static readonly Assembly Contracts = typeof(Contracts.TenantDto).Assembly;
+    private static readonly Assembly Contracts = typeof(Contracts.CompanyDto).Assembly;
     private static readonly Assembly Api = Assembly.Load("LandAdmin.Api");
     private static readonly Assembly Web = Assembly.Load("LandAdmin.Web");
 

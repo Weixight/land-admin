@@ -2,17 +2,16 @@ using LandAdmin.Application.Audit;
 using LandAdmin.Application.Common;
 using LandAdmin.Application.Common.Interfaces;
 using LandAdmin.Application.Common.Models;
-using LandAdmin.Application.Common.Tenancy;
 using LandAdmin.Contracts;
 using LandAdmin.Domain.Land;
 using LandAdmin.Domain.Sales;
-using LandAdmin.Domain.Tenancy;
+using LandAdmin.Domain.Companies;
 using Microsoft.EntityFrameworkCore;
 
 namespace LandAdmin.Application.Land;
 
 /// <summary>The lands a ministry or estate holds, and the allotments made from them.</summary>
-public sealed class LandRegister(IApplicationDbContext db, ITenantContext tenant, IIdentityService identity, PlotSizes plotSizes, ICurrentUser current,
+public sealed class LandRegister(IApplicationDbContext db, IIdentityService identity, PlotSizes plotSizes, ICurrentUser current,
     AuditLog audit, TimeProvider clock)
 {
     public const int MaxSetOutAtOnce = 1000;
@@ -48,13 +47,12 @@ public sealed class LandRegister(IApplicationDbContext db, ITenantContext tenant
 
     public async Task<Result<LandDto>> AddWholeLandAsync(CreateLandRequest req, CancellationToken ct)
     {
-        if (tenant.TenantId is not { } tenantId) return Error.BadRequest($"This call needs the {TenantHeader.Name} header.");
         if (await ReferenceProblemAsync(req.Reference, req.Name, ct) is { } problem) return problem;
         double? stated = null;
         if (req.StatedSize is not null && !LandSizes.TryToSquareMetres(req.StatedSize, out stated))
             return Error.Validation("statedSize", "Give the size in acres, hectares or square metres.");
 
-        var land = LandUnit.Whole(tenantId, req.Reference, req.Name ?? "", stated);
+        var land = LandUnit.Whole(req.Reference, req.Name ?? "", stated);
         db.LandUnits.Add(land);
         audit.Record("land.added", "Land", land.Id.ToString(), land.Reference);
         await db.SaveChangesAsync(ct);
@@ -193,7 +191,7 @@ public sealed class LandRegister(IApplicationDbContext db, ITenantContext tenant
             Allotments = db.LandUnits.Count(a => a.ParentId == l.Id),
         }).ToListAsync(ct);
         // Survey staff see who holds a piece, but not how it is paid for.
-        var seesMoney = current.HasAnyRole(TenantRole.EstateManager, TenantRole.Administrator, TenantRole.Approver);
+        var seesMoney = current.HasAnyRole(CompanyRole.EstateManager, CompanyRole.Administrator, CompanyRole.Approver);
         var today = clock.Today();
         return rows.Select(r => new LandDto(r.Land.Id, r.Land.ParentId, r.Land.Kind.ToString(), r.Land.Reference, r.Land.Name,
             r.Land.PlotSizeName ?? standard.Name, r.Land.PlotSquareMetres ?? standard.SquareMetres,

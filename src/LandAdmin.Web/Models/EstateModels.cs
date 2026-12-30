@@ -16,7 +16,7 @@ public sealed record ReceiptModel(PaymentDto Payment, AllocationDto Allocation, 
 public sealed record ReminderModel(Guid Allocation, ReminderDto Reminder);
 public sealed record SurveysModel(IReadOnlyList<SurveyRecordDto> Records, SurveyDto? Open, MapData? Map);
 public sealed record DivideModel(EstateCard Card, IReadOnlyList<LandDto> Others);
-public sealed record AccountModel(UserProfile User, WorkspaceDto? Workspace, IReadOnlyList<WorkspaceDto> Workspaces);
+public sealed record AccountModel(UserProfile User, WorkspaceDto? Workspace);
 
 /// <param name="Unplaced">Pieces with no position, which the map can't show.</param>
 public sealed record EstateModel(

@@ -16,7 +16,7 @@
 <a class="link back no-print" asp-action="Index" asp-route-id="">@Icon("left", 18) All allocations</a>
 <div class="beside">
     <article class="sheet">
-        <div class="head"><div><b style="font-size: 20px">@Model.Workspace.Tenant.Branding.AgencyName</b></div><div class="sm r">@Display.NumberOf(a)<br />@Display.Day(a.AllottedAt is { } on ? DateOnly.FromDateTime(on.ToOffset(TimeSpan.FromHours(1)).Date) : a.AgreedOn)</div></div>
+        <div class="head"><div><b style="font-size: 20px">@Model.Workspace.Company.LegalName</b></div><div class="sm r">@Display.NumberOf(a)<br />@Display.Day(a.AllottedAt is { } on ? DateOnly.FromDateTime(on.ToOffset(TimeSpan.FromHours(1)).Date) : a.AgreedOn)</div></div>
         <h1>@(cancelled ? "Cancelled allocation" : allotted ? "Letter of allocation" : "Letter of reservation")</h1>
         <p>Dear @a.SubscriberName,</p>
         @if (cancelled)

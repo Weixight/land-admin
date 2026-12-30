@@ -21,23 +21,23 @@ void main() {
 
   test('a 401 refreshes the token once and retries the call', () async {
     await session.signIn(AuthResponse.fromJson(authJson(access: 'old', refresh: 'r1')));
-    api.on('GET', '/api/me/workspaces', (r) => r.headers['Authorization'] == 'Bearer new'
-        ? FakeApi.json([{'tenant': greenfield, 'roles': ['EstateManager']}])
+    api.on('GET', '/api/me/workspace', (r) => r.headers['Authorization'] == 'Bearer new'
+        ? FakeApi.json(workspace(['EstateManager']))
         : FakeApi.json({'title': 'Unauthorized'}, 401));
     api.on('POST', '/api/auth/refresh', (_) => FakeApi.json(authJson(access: 'new', refresh: 'r2')));
 
-    final workspaces = await client.workspaces();
+    final here = await client.workspace();
 
-    expect(workspaces.single.tenant.slug, 'greenfield-estate');
+    expect(here.company, 'Greenfield Estate');
     expect(session.auth!.refreshToken, 'r2');
   });
 
   test('a failed refresh signs the person out', () async {
     await session.signIn(AuthResponse.fromJson(authJson()));
-    api.on('GET', '/api/me/workspaces', (_) => FakeApi.json({'title': 'Unauthorized'}, 401));
+    api.on('GET', '/api/me/workspace', (_) => FakeApi.json({'title': 'Unauthorized'}, 401));
     api.on('POST', '/api/auth/refresh', (_) => FakeApi.json({'title': 'Unauthorized'}, 401));
 
-    await expectLater(client.workspaces(), throwsA(isA<ApiException>()));
+    await expectLater(client.workspace(), throwsA(isA<ApiException>()));
     expect(session.isSignedIn, isFalse);
   });
 
@@ -53,22 +53,31 @@ void main() {
     );
   });
 
-  test('tenant calls carry the X-Tenant header of the chosen workspace', () async {
+  test('someone who is not a subscriber has no land, but a real failure is not hidden', () async {
     await session.signIn(AuthResponse.fromJson(authJson()));
-    await session.selectWorkspace(Workspace.fromJson({'tenant': greenfield, 'roles': ['Administrator']}));
-    api.on('GET', '/api/tenant/members', (_) => FakeApi.json([]));
+    for (final status in [403, 404]) {
+      api.on('GET', '/api/my-land', (_) => FakeApi.json({'title': 'No'}, status));
+      expect(await client.myLand(), isEmpty);
+    }
+    api.on('GET', '/api/my-land', (_) => FakeApi.json({'title': 'Broken'}, 500));
+    await expectLater(client.myLand(), throwsA(isA<ApiException>()));
+  });
 
-    await client.members();
-
-    expect(api.requests.last.headers[ApiClient.tenantHeader], 'greenfield-estate');
+  test('a phone signed in before the app belonged to one company stays signed in', () async {
+    final storage = MemorySessionStorage()
+      ..values['auth'] = jsonEncode(authJson())
+      ..values['workspace'] = '{"tenant":{"id":"1","slug":"greenfield-estate","name":"Greenfield Estate","kind":"PrivateEstate"},"roles":["EstateManager"]}';
+    final old = Session(storage);
+    await old.restore();
+    expect((old.isSignedIn, old.workspace?.company), (true, 'Greenfield Estate'));
   });
 
   test('error messages keep symbols such as m² when the reply names no charset', () async {
     final session = Session(MemorySessionStorage());
     final api = FakeApi()
-      ..on('GET', '/api/me/workspaces', (_) => http.Response.bytes(utf8.encode('{"title":"Conflict","detail":"Only 40 m² is left."}'), 409,
+      ..on('GET', '/api/me/workspace', (_) => http.Response.bytes(utf8.encode('{"title":"Conflict","detail":"Only 40 m² is left."}'), 409,
           headers: {'content-type': 'application/problem+json'}));
-    await expectLater(ApiClient(session, httpClient: api.client).workspaces(),
+    await expectLater(ApiClient(session, httpClient: api.client).workspace(),
         throwsA(isA<ApiException>().having((e) => e.message, 'message', 'Only 40 m² is left.')));
   });
 }

@@ -1,11 +1,10 @@
 @{
     var session = ViewData[nameof(ApiSession)] as ApiSession;
     var workspace = session?.Workspace;
-    var workspaces = ViewData["Workspaces"] as IReadOnlyList<WorkspaceDto> ?? [];
     var work = ViewData["Work"] as WorkWaitingDto;
     var nav = ViewData["Nav"] as string ?? "";
     var user = session?.Auth?.User;
-    var name = workspace?.Tenant.Name ?? "Land Admin";
+    var name = ViewData["Company"] as string ?? "Land Admin";
 
     // Each person sees the parts of the app their role opens.
     var sees = session.SeesSales();
@@ -28,6 +27,7 @@
         var company = new List<(string, string, string, string?, int, string)>();
         if (sees) { company.Add(("reports", "chart", "Reports", Url.Action("Index", "Reports", new { id = "" }), 0, "")); }
         if (session.IsAdmin()) { company.Add(("team", "team", "Team and roles", Url.Action("Index", "Team", new { id = "" }), 0, "")); }
+        if (session.IsAdmin()) { company.Add(("company", "build", "Company details", Url.Action("Index", "Company", new { id = "" }), 0, "")); }
         if (session.CanVoid()) { company.Add(("log", "log", "Activity log", Url.Action("Index", "Activity", new { id = "" }), 0, "")); }
         company.Add(("mine", "pin", "My land", Url.Action("Index", "MyLand", new { id = "" }), 0, ""));
         menu.Add(("Company", company));
@@ -62,15 +62,6 @@
         <button type="button" class="veil" data-menu aria-label="Close the menu" tabindex="-1"></button>
         <aside class="sidebar" id="menu">
             <div class="row tight"><a class="brand" asp-controller="Home" asp-action="Index" asp-route-id=""><partial name="_Mark" />@name</a><button type="button" class="icon close-menu" data-menu aria-label="Close the menu">@Icon("x")</button></div>
-            @if (workspaces.Count > 1)
-            {
-                <details class="switch"><summary>Switch company @Icon("down", 18)</summary>
-                @foreach (var w in workspaces)
-                {
-                    <form asp-controller="Home" asp-action="Select" asp-route-id="" method="post"><input type="hidden" name="slug" value="@w.Tenant.Slug" /><button type="submit" aria-current="@(w.Tenant.Slug == workspace?.Tenant.Slug ? "true" : null)">@w.Tenant.Name</button></form>
-                }
-                </details>
-            }
             <nav aria-label="Main">
                 @foreach (var g in menu)
                 {

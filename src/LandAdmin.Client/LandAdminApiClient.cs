@@ -42,44 +42,47 @@ public sealed class LandAdminApiClient(HttpClient http, ApiSession session)
     public Task<UserProfile> VerifyPhoneAsync(string code, CancellationToken ct = default) =>
         SendAsync<UserProfile>(HttpMethod.Post, "api/auth/phone/verify", new VerifyPhoneRequest(code), ct: ct);
 
-    // Tenants and workspaces
-    public Task<List<TenantDto>> TenantsAsync(string? kind = null, CancellationToken ct = default) =>
-        SendAsync<List<TenantDto>>(HttpMethod.Get, kind is null ? "api/tenants" : $"api/tenants?kind={Uri.EscapeDataString(kind)}", authenticated: false, ct: ct);
+    // Setting the company up, and its details
+    public Task<SetupStateDto> SetupStateAsync(CancellationToken ct = default) => SendAsync<SetupStateDto>(HttpMethod.Get, "api/setup", authenticated: false, ct: ct);
 
-    public Task<List<WorkspaceDto>> WorkspacesAsync(CancellationToken ct = default) =>
-        SendAsync<List<WorkspaceDto>>(HttpMethod.Get, "api/me/workspaces", ct: ct);
+    public async Task<AuthResponse> SetUpAsync(SetUpRequest request, CancellationToken ct = default)
+    {
+        var auth = await SendAsync<AuthResponse>(HttpMethod.Post, "api/setup", request, authenticated: false, ct: ct);
+        session.SignIn(auth);
+        return auth;
+    }
 
-    public Task JoinAsync(string tenantSlug, string role, CancellationToken ct = default) =>
-        SendAsync<object?>(HttpMethod.Post, "api/tenant/join", new JoinTenantRequest(role), tenantSlug: tenantSlug, ct: ct);
+    public Task<WorkspaceDto> WorkspaceAsync(CancellationToken ct = default) => GetAsync<WorkspaceDto>("me/workspace", ct);
+    public Task<CompanyDto> RenameCompanyAsync(SaveCompanyRequest company, CancellationToken ct = default) => SendAsync<CompanyDto>(HttpMethod.Put, "api/company", company, ct: ct);
 
-    // Tenant administration (current workspace)
+    // Its team and its activity log
     public Task<List<MemberDto>> MembersAsync(CancellationToken ct = default) =>
-        SendAsync<List<MemberDto>>(HttpMethod.Get, "api/tenant/members", tenantSlug: RequireTenant(), ct: ct);
+        SendAsync<List<MemberDto>>(HttpMethod.Get, "api/members", ct: ct);
 
     public Task GrantRoleAsync(string email, string role, CancellationToken ct = default) =>
-        SendAsync<object?>(HttpMethod.Post, "api/tenant/members", new GrantRoleRequest(email, role), tenantSlug: RequireTenant(), ct: ct);
+        SendAsync<object?>(HttpMethod.Post, "api/members", new GrantRoleRequest(email, role), ct: ct);
 
     public Task RevokeRoleAsync(Guid userId, string role, CancellationToken ct = default) =>
-        SendAsync<object?>(HttpMethod.Delete, $"api/tenant/members/{userId}/roles/{Uri.EscapeDataString(role)}", tenantSlug: RequireTenant(), ct: ct);
+        SendAsync<object?>(HttpMethod.Delete, $"api/members/{userId}/roles/{Uri.EscapeDataString(role)}", ct: ct);
 
     public Task<List<AuditEntryDto>> RecentActivityAsync(int take = 50, CancellationToken ct = default) =>
-        SendAsync<List<AuditEntryDto>>(HttpMethod.Get, $"api/tenant/audit?take={take}", tenantSlug: RequireTenant(), ct: ct);
+        SendAsync<List<AuditEntryDto>>(HttpMethod.Get, $"api/audit?take={take}", ct: ct);
 
-    // Plot sizes of the current workspace. Each change returns the new list.
+    // Plot sizes. Each change returns the new list.
     public Task<List<PlotSizeDto>> PlotSizesAsync(CancellationToken ct = default) =>
-        SendAsync<List<PlotSizeDto>>(HttpMethod.Get, "api/tenant/plot-sizes", tenantSlug: RequireTenant(), ct: ct);
+        SendAsync<List<PlotSizeDto>>(HttpMethod.Get, "api/plot-sizes", ct: ct);
 
     public Task<List<PlotSizeDto>> AddPlotSizeAsync(SavePlotSizeRequest size, CancellationToken ct = default) =>
-        SendAsync<List<PlotSizeDto>>(HttpMethod.Post, "api/tenant/plot-sizes", size, tenantSlug: RequireTenant(), ct: ct);
+        SendAsync<List<PlotSizeDto>>(HttpMethod.Post, "api/plot-sizes", size, ct: ct);
 
     public Task<List<PlotSizeDto>> UpdatePlotSizeAsync(Guid id, SavePlotSizeRequest size, CancellationToken ct = default) =>
-        SendAsync<List<PlotSizeDto>>(HttpMethod.Put, $"api/tenant/plot-sizes/{id}", size, tenantSlug: RequireTenant(), ct: ct);
+        SendAsync<List<PlotSizeDto>>(HttpMethod.Put, $"api/plot-sizes/{id}", size, ct: ct);
 
     public Task<List<PlotSizeDto>> MakePlotSizeStandardAsync(Guid id, CancellationToken ct = default) =>
-        SendAsync<List<PlotSizeDto>>(HttpMethod.Post, $"api/tenant/plot-sizes/{id}/standard", tenantSlug: RequireTenant(), ct: ct);
+        SendAsync<List<PlotSizeDto>>(HttpMethod.Post, $"api/plot-sizes/{id}/standard", ct: ct);
 
     public Task<List<PlotSizeDto>> RemovePlotSizeAsync(Guid id, CancellationToken ct = default) =>
-        SendAsync<List<PlotSizeDto>>(HttpMethod.Delete, $"api/tenant/plot-sizes/{id}", tenantSlug: RequireTenant(), ct: ct);
+        SendAsync<List<PlotSizeDto>>(HttpMethod.Delete, $"api/plot-sizes/{id}", ct: ct);
 
     // Land, its map and its layout
     public Task<List<LandDto>> LandsAsync(CancellationToken ct = default) => GetAsync<List<LandDto>>("land", ct);
@@ -99,15 +102,15 @@ public sealed class LandAdminApiClient(HttpClient http, ApiSession session)
     public Task<SurveyDto> ReturnSurveyAsync(Guid id, string remarks, CancellationToken ct = default) => PostAsync<SurveyDto>($"surveys/{id}/return", new ReturnSurveyRequest(remarks), ct);
     public Task<PlanDto> ImportPlanAsync(Guid landId, ImportPlanRequest plan, CancellationToken ct = default) => PostAsync<PlanDto>($"land/{landId}/plans", plan, ct);
     public Task<PlanDto> PlanAsync(Guid id, CancellationToken ct = default) => GetAsync<PlanDto>($"plans/{id}", ct);
-    public Task<PlanDto> DescribePlanAsync(Guid id, PlanTitleDto title, CancellationToken ct = default) => InTenantAsync<PlanDto>(HttpMethod.Put, $"plans/{id}/title", title, ct);
+    public Task<PlanDto> DescribePlanAsync(Guid id, PlanTitleDto title, CancellationToken ct = default) => CallAsync<PlanDto>(HttpMethod.Put, $"plans/{id}/title", title, ct);
     public Task<PlanDto> PreviewPlanAsync(Guid id, DigitizePlanRequest boundary, CancellationToken ct = default) => PostAsync<PlanDto>($"plans/{id}/boundary/preview", boundary, ct);
-    public Task<PlanDto> DigitizePlanAsync(Guid id, DigitizePlanRequest boundary, CancellationToken ct = default) => InTenantAsync<PlanDto>(HttpMethod.Put, $"plans/{id}/boundary", boundary, ct);
+    public Task<PlanDto> DigitizePlanAsync(Guid id, DigitizePlanRequest boundary, CancellationToken ct = default) => CallAsync<PlanDto>(HttpMethod.Put, $"plans/{id}/boundary", boundary, ct);
     public Task<PlanDto> AdoptPlanAsync(Guid id, CancellationToken ct = default) => PostAsync<PlanDto>($"plans/{id}/adopt", null, ct);
     public Task<PlanDto> ReopenPlanAsync(Guid id, CancellationToken ct = default) => PostAsync<PlanDto>($"plans/{id}/reopen", null, ct);
-    public Task RemovePlanAsync(Guid id, CancellationToken ct = default) => InTenantAsync<object?>(HttpMethod.Delete, $"plans/{id}", null, ct);
+    public Task RemovePlanAsync(Guid id, CancellationToken ct = default) => CallAsync<object?>(HttpMethod.Delete, $"plans/{id}", null, ct);
     public Task<DownloadedFile> PlanFileAsync(Guid id, CancellationToken ct = default) => DownloadAsync($"plans/{id}/file", ct);
 
-    // The whole estate at a glance
+    // The whole company at a glance
     public Task<SalesReportDto> SalesReportAsync(CancellationToken ct = default) => GetAsync<SalesReportDto>("sales/report", ct);
     public Task<List<OverdueDto>> OverdueAsync(CancellationToken ct = default) => GetAsync<List<OverdueDto>>("sales/overdue", ct);
     public Task<WorkWaitingDto> WorkAsync(CancellationToken ct = default) => GetAsync<WorkWaitingDto>("work", ct);
@@ -119,7 +122,7 @@ public sealed class LandAdminApiClient(HttpClient http, ApiSession session)
         GetAsync<List<SubscriberDto>>($"subscribers{Query(("search", search), ("take", take.ToString()))}", ct);
     public Task<SubscriberDetailDto> SubscriberAsync(Guid id, CancellationToken ct = default) => GetAsync<SubscriberDetailDto>($"subscribers/{id}", ct);
     public Task<SubscriberDto> AddSubscriberAsync(SaveSubscriberRequest subscriber, CancellationToken ct = default) => PostAsync<SubscriberDto>("subscribers", subscriber, ct);
-    public Task<SubscriberDto> ChangeSubscriberAsync(Guid id, SaveSubscriberRequest subscriber, CancellationToken ct = default) => InTenantAsync<SubscriberDto>(HttpMethod.Put, $"subscribers/{id}", subscriber, ct);
+    public Task<SubscriberDto> ChangeSubscriberAsync(Guid id, SaveSubscriberRequest subscriber, CancellationToken ct = default) => CallAsync<SubscriberDto>(HttpMethod.Put, $"subscribers/{id}", subscriber, ct);
     public Task<List<AllocationDto>> AllocationsAsync(int take = 200, string? status = null, string? search = null, CancellationToken ct = default) =>
         GetAsync<List<AllocationDto>>($"allocations{Query(("status", status), ("search", search), ("take", take.ToString()))}", ct);
     public Task<AllocationCountsDto> AllocationCountsAsync(CancellationToken ct = default) => GetAsync<AllocationCountsDto>("allocations/counts", ct);
@@ -139,14 +142,13 @@ public sealed class LandAdminApiClient(HttpClient http, ApiSession session)
     public Task<DownloadedFile> PaymentFileAsync(Guid id, CancellationToken ct = default) => DownloadAsync($"payments/{id}/file", ct);
 
     // A subscriber's own land
-    public Task<List<TenantDto>> MyEstatesAsync(CancellationToken ct = default) => SendAsync<List<TenantDto>>(HttpMethod.Get, "api/me/estates", ct: ct);
-    public Task<MyLandDto> MyLandAsync(string tenantSlug, CancellationToken ct = default) => SendAsync<MyLandDto>(HttpMethod.Get, "api/tenant/my-land", tenantSlug: tenantSlug, ct: ct);
+    public Task<MyLandDto> MyLandAsync(CancellationToken ct = default) => GetAsync<MyLandDto>("my-land", ct);
 
     /// <summary>Uploads a scan or photo, to be named by its id when importing a plan or recording a payment.</summary>
     public async Task<StoredFileDto> UploadAsync(Stream content, string name, CancellationToken ct = default)
     {
         using var form = new MultipartFormDataContent { { new StreamContent(content), "file", name } };
-        using var request = Request(HttpMethod.Post, "api/tenant/files", form, RequireTenant());
+        using var request = Request(HttpMethod.Post, "api/files", form);
         using var response = await http.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode) throw await ToExceptionAsync(response, ct);
         return (await response.Content.ReadFromJsonAsync<StoredFileDto>(Json, ct))!;
@@ -154,7 +156,7 @@ public sealed class LandAdminApiClient(HttpClient http, ApiSession session)
 
     private async Task<DownloadedFile> DownloadAsync(string path, CancellationToken ct)
     {
-        using var request = Request(HttpMethod.Get, "api/tenant/" + path, null, RequireTenant());
+        using var request = Request(HttpMethod.Get, "api/" + path, null);
         using var response = await http.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode) throw await ToExceptionAsync(response, ct);
         var about = response.Content.Headers;
@@ -162,10 +164,10 @@ public sealed class LandAdminApiClient(HttpClient http, ApiSession session)
             (about.ContentDisposition?.FileNameStar ?? about.ContentDisposition?.FileName)?.Trim('"') ?? "file");
     }
 
-    private Task<T> GetAsync<T>(string path, CancellationToken ct) => InTenantAsync<T>(HttpMethod.Get, path, null, ct);
-    private Task<T> PostAsync<T>(string path, object? body, CancellationToken ct) => InTenantAsync<T>(HttpMethod.Post, path, body, ct);
-    private Task<T> InTenantAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct) =>
-        SendAsync<T>(method, "api/tenant/" + path, body, tenantSlug: RequireTenant(), ct: ct);
+    private Task<T> GetAsync<T>(string path, CancellationToken ct) => CallAsync<T>(HttpMethod.Get, path, null, ct);
+    private Task<T> PostAsync<T>(string path, object? body, CancellationToken ct) => CallAsync<T>(HttpMethod.Post, path, body, ct);
+    private Task<T> CallAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct) =>
+        SendAsync<T>(method, "api/" + path, body, ct: ct);
 
     private static string? Day(DateOnly? d) => d?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
@@ -175,16 +177,14 @@ public sealed class LandAdminApiClient(HttpClient http, ApiSession session)
         return given.Count == 0 ? "" : "?" + string.Join('&', given);
     }
 
-    private string RequireTenant() => session.TenantSlug ?? throw new InvalidOperationException("Choose a workspace first.");
-
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body = null, bool authenticated = true,
-        string? tenantSlug = null, CancellationToken ct = default, bool retried = false)
+        CancellationToken ct = default, bool retried = false)
     {
-        using var request = Request(method, path, body is null ? null : JsonContent.Create(body, options: Json), tenantSlug, authenticated);
+        using var request = Request(method, path, body is null ? null : JsonContent.Create(body, options: Json), authenticated);
         using var response = await http.SendAsync(request, ct);
 
         if (response.StatusCode == HttpStatusCode.Unauthorized && authenticated && !retried && session.AutoRefresh && await TryRefreshAsync(ct))
-            return await SendAsync<T>(method, path, body, authenticated, tenantSlug, ct, retried: true);
+            return await SendAsync<T>(method, path, body, authenticated, ct, retried: true);
 
         if (!response.IsSuccessStatusCode) throw await ToExceptionAsync(response, ct);
 
@@ -193,12 +193,11 @@ public sealed class LandAdminApiClient(HttpClient http, ApiSession session)
         return (await response.Content.ReadFromJsonAsync<T>(Json, ct))!;
     }
 
-    private HttpRequestMessage Request(HttpMethod method, string path, HttpContent? content, string? tenantSlug, bool authenticated = true)
+    private HttpRequestMessage Request(HttpMethod method, string path, HttpContent? content, bool authenticated = true)
     {
         var request = new HttpRequestMessage(method, path) { Content = content };
         if (authenticated && session.Auth is { } auth)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
-        if (tenantSlug is not null) request.Headers.Add(TenantHeader.Name, tenantSlug);
         return request;
     }
 

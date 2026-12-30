@@ -11,18 +11,17 @@ public sealed record Payer(string Name, string? Phone, string? Email, string? Re
 /// Money an estate says it received for an allocation. The app only records it; nothing is collected online.
 /// A payment is never edited or deleted: a wrong one is voided, with the reason, and entered again.
 /// </summary>
-public sealed class Payment : Entity, ITenantOwned
+public sealed class Payment : Entity
 {
     private Payment() { }
 
     /// <param name="id">Chosen by the caller, so sending the same payment twice stores it once.</param>
-    public Payment(Guid id, Guid tenantId, Guid allocationId, Guid recordedByUserId, decimal amount, DateOnly paidOn,
+    public Payment(Guid id, Guid allocationId, Guid recordedByUserId, decimal amount, DateOnly paidOn,
         PaymentMethod method, string? reference, Payer payer, string? receivedInto, string? note, Guid? evidenceFileId)
     {
         if (amount <= 0) throw new ArgumentException("The amount must be more than zero.", nameof(amount));
         if (reference is null && NeedsReference(method)) throw new ArgumentException("This payment needs its reference.", nameof(reference));
         Id = id;
-        TenantId = tenantId;
         AllocationId = allocationId;
         RecordedByUserId = recordedByUserId;
         Amount = amount;
@@ -38,7 +37,6 @@ public sealed class Payment : Entity, ITenantOwned
     /// <summary>Anything that went through a bank has a reference. Cash and other means may not.</summary>
     public static bool NeedsReference(PaymentMethod method) => method is not (PaymentMethod.Cash or PaymentMethod.Other);
 
-    public Guid TenantId { get; private set; }
     public Guid AllocationId { get; private set; }
     public Guid RecordedByUserId { get; private set; }
 

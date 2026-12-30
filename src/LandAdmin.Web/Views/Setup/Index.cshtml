@@ -1,0 +1,22 @@
+@model SetupForm
+@{
+    ViewData["Title"] = "Set up your company";
+    Layout = "_AuthLayout";
+}
+<div class="stack-s"><h1>Set up your company</h1><p>You do this once. You become the administrator, and can add your staff afterwards.</p></div>
+<form asp-action="Index" method="post" class="stack" novalidate>
+    <div asp-validation-summary="ModelOnly" class="err" role="alert"></div>
+    @if (ViewData["NeedsCode"] is true)
+    {
+        <label class="lab"><span>Setup code <span class="hint">from the person who installed the app</span></span><input asp-for="Code" class="inp" autocomplete="off" /><span asp-validation-for="Code"></span></label>
+    }
+    <h2>The company</h2>
+    <label class="lab">Company name<input asp-for="CompanyName" class="inp" autocomplete="organization" /><span asp-validation-for="CompanyName"></span></label>
+    <label class="lab"><span>Name on letters and receipts <span class="hint">if it is different, such as the registered name</span></span><input asp-for="LegalName" class="inp" autocomplete="off" /><span asp-validation-for="LegalName"></span></label>
+    <h2>Your account</h2>
+    <label class="lab">Full name<input asp-for="FullName" class="inp" autocomplete="name" /><span asp-validation-for="FullName"></span></label>
+    <label class="lab">Email<input asp-for="Email" class="inp" autocomplete="email" /><span asp-validation-for="Email"></span></label>
+    <label class="lab">Phone number<input asp-for="PhoneNumber" class="inp" autocomplete="tel" /><span asp-validation-for="PhoneNumber"></span></label>
+    <label class="lab"><span>Password <span class="hint">8 characters or more, with a capital letter, a small letter and a number</span></span><input asp-for="Password" class="inp" autocomplete="new-password" /><span asp-validation-for="Password"></span></label>
+    <button type="submit" class="btn">Finish setting up</button>
+</form>

@@ -8,7 +8,7 @@ import '../state/session.dart';
 import '../theme.dart';
 import '../widgets/ui.dart';
 
-/// For a tenant administrator: staff and the roles they hold in this estate.
+/// For an administrator: staff and the roles they hold.
 class TeamScreen extends StatefulWidget {
   const TeamScreen({super.key});
 
@@ -77,11 +77,11 @@ class _TeamScreenState extends State<TeamScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tenant = context.watch<Session>().workspace?.tenant;
+    final company = context.watch<Session>().workspace?.company;
     return Scaffold(
       body: PageBody(back: 'Everything else', onBack: () => context.go('/more'), onRefresh: _load, children: [
         const Text('Team and roles', style: Type.h1),
-        Text('The people who work for ${tenant?.name ?? 'this estate'}. Every change is kept in the activity log.'),
+        Text('The people who work for ${company ?? 'the company'}. Every change is kept in the activity log.'),
         Panel(gap: 12, [
             const Text('Give someone a role', style: Type.h3),
             const Text('They need an account first.'),

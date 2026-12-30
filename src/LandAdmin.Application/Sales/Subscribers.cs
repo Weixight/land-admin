@@ -3,7 +3,6 @@ using LandAdmin.Application.Audit;
 using LandAdmin.Application.Common;
 using LandAdmin.Application.Common.Interfaces;
 using LandAdmin.Application.Common.Models;
-using LandAdmin.Application.Common.Tenancy;
 using LandAdmin.Contracts;
 using LandAdmin.Domain.Sales;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace LandAdmin.Application.Sales;
 
 /// <summary>The people and organisations an estate sells land to.</summary>
-public sealed class Subscribers(IApplicationDbContext db, ITenantContext tenant, Allocations allocations, AuditLog audit)
+public sealed class Subscribers(IApplicationDbContext db, Allocations allocations, AuditLog audit)
 {
     public async Task<IReadOnlyList<SubscriberDto>> ListAsync(string? search, int? skip, int? take, CancellationToken ct)
     {
@@ -34,9 +33,8 @@ public sealed class Subscribers(IApplicationDbContext db, ITenantContext tenant,
 
     public async Task<Result<SubscriberDto>> AddAsync(SaveSubscriberRequest req, CancellationToken ct)
     {
-        if (tenant.TenantId is not { } tenantId) return Error.BadRequest($"This call needs the {TenantHeader.Name} header.");
         if (await CheckAsync(req, null, ct) is var checkedReq && checkedReq.Error is { } wrong) return wrong;
-        var subscriber = new Subscriber(tenantId, checkedReq.Value!);
+        var subscriber = new Subscriber(checkedReq.Value!);
         db.Subscribers.Add(subscriber);
         audit.Record("subscriber.added", "Subscriber", subscriber.Id.ToString(), subscriber.Name);
         await db.SaveChangesAsync(ct);

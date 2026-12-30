@@ -1,7 +1,7 @@
 using LandAdmin.Domain.Files;
 using LandAdmin.Domain.Land;
 using LandAdmin.Domain.Sales;
-using LandAdmin.Domain.Tenancy;
+using LandAdmin.Domain.Companies;
 using LandAdmin.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -23,10 +23,9 @@ internal sealed class SubscriberConfiguration : IEntityTypeConfiguration<Subscri
         b.Property(s => s.NextOfKinName).HasMaxLength(200);
         b.Property(s => s.NextOfKinPhone).HasMaxLength(20);
         b.Property(s => s.FileNumber).HasMaxLength(60);
-        b.HasIndex(s => new { s.TenantId, s.Name });
+        b.HasIndex(s => s.Name);
         b.HasIndex(s => s.Phone);
-        b.HasIndex(s => new { s.TenantId, s.FileNumber }).IsUnique().HasFilter("[FileNumber] IS NOT NULL");
-        b.HasOne<Tenant>().WithMany().HasForeignKey(s => s.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(s => s.FileNumber).IsUnique().HasFilter("[FileNumber] IS NOT NULL");
     }
 }
 
@@ -43,9 +42,8 @@ internal sealed class AllocationConfiguration : IEntityTypeConfiguration<Allocat
         b.Ignore(a => a.Schedule);
         b.Property(a => a.Remarks).HasMaxLength(1000);
         b.Property(a => a.RowVersion).IsRowVersion();
-        b.HasIndex(a => new { a.TenantId, a.Status });
-        b.HasIndex(a => new { a.TenantId, a.FileNumber }).IsUnique().HasFilter("[FileNumber] IS NOT NULL");
-        b.HasOne<Tenant>().WithMany().HasForeignKey(a => a.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(a => a.Status);
+        b.HasIndex(a => a.FileNumber).IsUnique().HasFilter("[FileNumber] IS NOT NULL");
         b.HasOne<Subscriber>().WithMany().HasForeignKey(a => a.SubscriberId).OnDelete(DeleteBehavior.Restrict);
         b.OwnsMany(a => a.Parcels, p =>
         {
@@ -73,8 +71,8 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         b.Property(p => p.ReceivedInto).HasMaxLength(200);
         b.Property(p => p.Note).HasMaxLength(1000);
         b.Property(p => p.VoidReason).HasMaxLength(1000);
-        b.HasIndex(p => new { p.TenantId, p.PaidOn });
-        b.HasIndex(p => new { p.TenantId, p.Reference });
+        b.HasIndex(p => p.PaidOn);
+        b.HasIndex(p => p.Reference);
         b.OwnsOne(p => p.Payer, o =>
         {
             o.Property(x => x.Name).HasMaxLength(200).HasColumnName("payer_name");
@@ -85,7 +83,6 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
             o.Property(x => x.AccountName).HasMaxLength(200).HasColumnName("payer_account_name");
         });
         b.Navigation(p => p.Payer).IsRequired();
-        b.HasOne<Tenant>().WithMany().HasForeignKey(p => p.TenantId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Allocation>().WithMany().HasForeignKey(p => p.AllocationId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<StoredFile>().WithMany().HasForeignKey(p => p.EvidenceFileId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<AppUser>().WithMany().HasForeignKey(p => p.RecordedByUserId).OnDelete(DeleteBehavior.Restrict);

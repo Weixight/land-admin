@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Identity;
 
 namespace LandAdmin.Infrastructure.Identity;
 
-/// <summary>One account per person across every tenant they deal with.</summary>
+/// <summary>The account of one member of staff or one subscriber.</summary>
 public sealed class AppUser : IdentityUser<Guid>
 {
     public AppUser()
@@ -15,7 +15,5 @@ public sealed class AppUser : IdentityUser<Guid>
     public string FullName { get; set; } = "";
     public KycStatus KycStatus { get; set; } = KycStatus.NotStarted;
 
-    /// <summary>Platform operators can create and deactivate tenants. Not a tenant role.</summary>
-    public bool IsPlatformAdmin { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

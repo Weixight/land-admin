@@ -32,11 +32,7 @@ public static class WebSession
         return http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity), properties);
     }
 
-    public static async Task SignOutAsync(HttpContext http)
-    {
-        await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-        http.Response.Cookies.Delete(WorkspaceCookie.Name);
-    }
+    public static Task SignOutAsync(HttpContext http) => http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
 
     /// <summary>Cookie event: puts the tokens in the ApiSession, refreshing them when they are about to expire.</summary>
     public static async Task ValidatePrincipalAsync(CookieValidatePrincipalContext ctx)
@@ -65,22 +61,4 @@ public static class WebSession
         ctx.Properties.Items[AuthItem] = JsonSerializer.Serialize(refreshed, Json);
         ctx.ShouldRenew = true;
     }
-}
-
-/// <summary>Remembers which estate the person is working in.</summary>
-public static class WorkspaceCookie
-{
-    public const string Name = "la_workspace";
-
-    public static string? Read(HttpContext http) => http.Request.Cookies[Name];
-
-    public static void Write(HttpContext http, string slug) =>
-        http.Response.Cookies.Append(Name, slug, new CookieOptions
-        {
-            HttpOnly = true,
-            IsEssential = true,
-            SameSite = SameSiteMode.Lax,
-            Secure = http.Request.IsHttps,
-            MaxAge = TimeSpan.FromDays(180),
-        });
 }

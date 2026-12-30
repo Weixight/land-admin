@@ -27,22 +27,21 @@ public enum LandUse
 }
 
 /// <summary>A piece of land that can be surveyed: an entire parcel, or one allotment inside it.</summary>
-public sealed class LandUnit : Entity, ITenantOwned
+public sealed class LandUnit : Entity
 {
     private LandUnit() { }
 
-    private LandUnit(Guid tenantId, LandKind kind, string reference, string name)
+    private LandUnit(LandKind kind, string reference, string name)
     {
         if (string.IsNullOrWhiteSpace(reference)) throw new ArgumentException("Give the land a reference.", nameof(reference));
-        TenantId = tenantId;
         Kind = kind;
         Reference = reference.Trim();
         Name = name.Trim();
     }
 
     /// <param name="statedSquareMetres">The size on its title documents, used until the land has a boundary.</param>
-    public static LandUnit Whole(Guid tenantId, string reference, string name, double? statedSquareMetres = null) =>
-        new(tenantId, LandKind.WholeLand, reference, name) { StatedSquareMetres = statedSquareMetres };
+    public static LandUnit Whole(string reference, string name, double? statedSquareMetres = null) =>
+        new(LandKind.WholeLand, reference, name) { StatedSquareMetres = statedSquareMetres };
 
     /// <summary>Allots part of this land, on a plot, acre, hectare or square metre basis.</summary>
     public LandUnit Allot(string reference, string name, double quantity, AreaUnit basis, PlotSize plot, LandUse? use = null, string? block = null)
@@ -50,7 +49,7 @@ public sealed class LandUnit : Entity, ITenantOwned
         if (Kind != LandKind.WholeLand) throw new InvalidOperationException("Only a whole land can be split into allotments.");
         if (!double.IsFinite(quantity) || quantity <= 0) throw new ArgumentException("The size must be more than zero.", nameof(quantity));
         Touch();
-        return new LandUnit(TenantId, LandKind.Allotment, reference, name)
+        return new LandUnit(LandKind.Allotment, reference, name)
         {
             ParentId = Id,
             PlotSizeName = plot.Name,
@@ -63,7 +62,6 @@ public sealed class LandUnit : Entity, ITenantOwned
         };
     }
 
-    public Guid TenantId { get; private set; }
     public Guid? ParentId { get; private set; }
     public LandKind Kind { get; private set; }
     public string Reference { get; private set; } = "";

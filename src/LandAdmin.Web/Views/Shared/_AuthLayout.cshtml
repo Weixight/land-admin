@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <title>@ViewData["Title"] · Land Admin</title>
+    <title>@ViewData["Title"] · @(ViewData["Company"] ?? "Land Admin")</title>
     <partial name="_Head" />
 </head>
 <body>
@@ -20,7 +20,7 @@
         </svg>
     </div>
     <div class="form">
-        <div class="row b" style="font-size: 17px"><partial name="_Mark" />Land Admin</div>
+        <div class="row b" style="font-size: 17px"><partial name="_Mark" />@(ViewData["Company"] ?? "Land Admin")</div>
         <partial name="_Flash" />
         @RenderBody()
     </div>

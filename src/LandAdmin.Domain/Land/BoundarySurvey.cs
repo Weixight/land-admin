@@ -49,18 +49,17 @@ public sealed record SurveyPoint
 }
 
 /// <summary>A measured boundary of one land unit. The readings never change after they are submitted.</summary>
-public sealed class BoundarySurvey : Entity, ITenantOwned
+public sealed class BoundarySurvey : Entity
 {
     private readonly List<SurveyPoint> _points = [];
 
     private BoundarySurvey() { }
 
     /// <param name="id">Chosen on the device, so sending the same survey twice over a bad network stores it once.</param>
-    public BoundarySurvey(Guid id, Guid tenantId, Guid landUnitId, Guid capturedByUserId, SurveyMethod method,
+    public BoundarySurvey(Guid id, Guid landUnitId, Guid capturedByUserId, SurveyMethod method,
         string? receiver, string? correctionSource, double? antennaHeight, IEnumerable<SurveyPoint> points, SurveyPoint? closingCheck)
     {
         Id = id;
-        TenantId = tenantId;
         LandUnitId = landUnitId;
         CapturedByUserId = capturedByUserId;
         Method = method;
@@ -81,7 +80,6 @@ public sealed class BoundarySurvey : Entity, ITenantOwned
         Grade = TitleGradeRules.Shortfalls(this).Count == 0 ? SurveyGrade.TitleGrade : SurveyGrade.Indicative;
     }
 
-    public Guid TenantId { get; private set; }
     public Guid LandUnitId { get; private set; }
     public Guid CapturedByUserId { get; private set; }
     public SurveyMethod Method { get; private set; }

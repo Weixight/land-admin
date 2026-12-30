@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace LandAdmin.Domain.Land;
 
-/// <summary>A size of plot that a ministry or estate allots, such as 60 ft by 120 ft or 500 m².</summary>
+/// <summary>A size of plot that the company allots, such as 60 ft by 120 ft or 500 m².</summary>
 public sealed class PlotSize
 {
     public const double FeetPerMetre = 1 / 0.3048;

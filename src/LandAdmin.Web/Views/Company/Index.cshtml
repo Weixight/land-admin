@@ -1,0 +1,14 @@
+@model CompanyForm
+@{
+    ViewData["Title"] = "Company details";
+    ViewData["Nav"] = "company";
+}
+<main class="page">
+    <partial name="_Title" model='("build", "slate", "Company details", "The name people see in the web and phone apps, and on what you print.")' />
+    <form asp-action="Index" method="post" class="card pad stack formcard" novalidate>
+        <div asp-validation-summary="ModelOnly" class="err" role="alert"></div>
+        <label class="lab">Company name<input asp-for="Name" class="inp" autocomplete="organization" /><span asp-validation-for="Name"></span></label>
+        <label class="lab"><span>Name on letters and receipts <span class="hint">leave it empty to use the same name</span></span><input asp-for="LegalName" class="inp" autocomplete="off" /><span asp-validation-for="LegalName"></span></label>
+        <div><button type="submit" class="btn">Save</button></div>
+    </form>
+</main>

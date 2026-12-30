@@ -2,26 +2,25 @@ using LandAdmin.Application.Audit;
 using LandAdmin.Application.Common;
 using LandAdmin.Application.Common.Interfaces;
 using LandAdmin.Application.Common.Models;
-using LandAdmin.Application.Common.Tenancy;
 using LandAdmin.Application.Land;
 using LandAdmin.Contracts;
 using LandAdmin.Domain.Land;
 using LandAdmin.Domain.Sales;
-using LandAdmin.Domain.Tenancy;
+using LandAdmin.Domain.Companies;
 using Microsoft.EntityFrameworkCore;
 
 namespace LandAdmin.Application.Sales;
 
-/// <summary>What the front page, the reports, the overdue list and the search box show about the whole estate.</summary>
+/// <summary>What the front page, the reports, the overdue list and the search box show about the whole company.</summary>
 public sealed class Overview(
-    IApplicationDbContext db, ITenantContext tenant, ICurrentUser current, Allocations allocations, LandRegister register,
+    IApplicationDbContext db, ICurrentUser current, Allocations allocations, LandRegister register,
     ISmsSender sms, AuditLog audit, TimeProvider clock)
 {
     private const string Reminded = "reminder.sent";
     private const int Months = 12, MostOverdue = 500, HitsOfAKind = 5, NamesShown = 3;
 
     /// <summary>Survey staff see land but not money.</summary>
-    private bool SeesSales => current.Roles.Any(r => r is TenantRole.EstateManager or TenantRole.Approver or TenantRole.Administrator);
+    private bool SeesSales => current.Roles.Any(r => r is CompanyRole.EstateManager or CompanyRole.Approver or CompanyRole.Administrator);
 
     public async Task<SalesReportDto> ReportAsync(CancellationToken ct)
     {
@@ -53,7 +52,7 @@ public sealed class Overview(
         var ids = (await allocations.LateAsync(null, ct)).Take(MostOverdue).Select(a => a.Id).ToList();
         var late = await allocations.ToDtosAsync(db.Allocations.Where(a => ids.Contains(a.Id)), ct);
         var keys = ids.Select(id => id.ToString()).ToList();
-        var reminders = await db.AuditEntries.Where(e => e.TenantId == tenant.TenantId && e.Action == Reminded && keys.Contains(e.EntityId!))
+        var reminders = await db.AuditEntries.Where(e => e.Action == Reminded && keys.Contains(e.EntityId!))
             .GroupBy(e => e.EntityId!).Select(g => new { g.Key, At = g.Max(e => e.CreatedAt) }).ToDictionaryAsync(g => g.Key, g => g.At, ct);
         return late.Select(a => new OverdueDto(a, today.DayNumber - a.NextDueOn!.Value.DayNumber, reminders.TryGetValue(a.Id.ToString(), out var at) ? at : null))
             .OrderByDescending(o => o.DaysLate).ThenByDescending(o => o.Allocation.Overdue).ToList();
@@ -66,13 +65,13 @@ public sealed class Overview(
         var a = found.Value!;
         if (a.Overdue <= 0) return Error.Conflict("Nothing is overdue on this allocation.");
 
-        var estate = await db.Tenants.Where(t => t.Id == tenant.TenantId).Select(t => t.Name).SingleAsync(ct);
+        var company = await db.Companies.Select(c => c.Name).SingleAsync(ct);
         var days = clock.Today().DayNumber - a.NextDueOn!.Value.DayNumber;
         var land = a.Parcels.Count > 3 ? $"{a.Parcels.Count} pieces of land" : string.Join(", ", a.Parcels.Select(p => (p.Use == nameof(LandUse.Farmland) ? "parcel " : "plot ") + p.Label));
         var place = a.Parcels[0].EstateName is { Length: > 0 } name ? name : a.Parcels[0].EstateReference;
-        var at = await db.AuditEntries.Where(e => e.TenantId == tenant.TenantId && e.Action == Reminded && e.EntityId == allocationId.ToString()).MaxAsync(e => (DateTimeOffset?)e.CreatedAt, ct);
+        var at = await db.AuditEntries.Where(e => e.Action == Reminded && e.EntityId == allocationId.ToString()).MaxAsync(e => (DateTimeOffset?)e.CreatedAt, ct);
         return new ReminderDto(a.SubscriberPhone,
-            $"Dear {a.SubscriberName}, NGN {a.Overdue:#,0.##} for {land} at {place} is {days} {(days == 1 ? "day" : "days")} late. Please pay it, or call us if you have already paid. {estate}",
+            $"Dear {a.SubscriberName}, NGN {a.Overdue:#,0.##} for {land} at {place} is {days} {(days == 1 ? "day" : "days")} late. Please pay it, or call us if you have already paid. {company}",
             sms.IsConnected, at);
     }
 

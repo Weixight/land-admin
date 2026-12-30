@@ -3,16 +3,15 @@ using LandAdmin.Domain.Common;
 namespace LandAdmin.Domain.Files;
 
 /// <summary>A scan, photo or PDF someone uploaded: a paper survey plan, or the evidence of a payment.</summary>
-public sealed class StoredFile : Entity, ITenantOwned
+public sealed class StoredFile : Entity
 {
     public const int MaxBytes = 15 * 1024 * 1024;
 
     private StoredFile() { }
 
     /// <param name="contentType">Worked out from the content by <see cref="ContentTypeOf"/>, not taken from the sender.</param>
-    public StoredFile(Guid tenantId, Guid uploadedByUserId, string name, string contentType, byte[] content)
+    public StoredFile(Guid uploadedByUserId, string name, string contentType, byte[] content)
     {
-        TenantId = tenantId;
         UploadedByUserId = uploadedByUserId;
         Name = name;
         ContentType = contentType;
@@ -20,7 +19,6 @@ public sealed class StoredFile : Entity, ITenantOwned
         Length = content.Length;
     }
 
-    public Guid TenantId { get; private set; }
     public Guid UploadedByUserId { get; private set; }
     public string Name { get; private set; } = "";
     public string ContentType { get; private set; } = "";

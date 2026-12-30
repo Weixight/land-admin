@@ -13,7 +13,8 @@ public interface IIdentityService
     Task<bool> PhoneNumberInUseAsync(string phoneNumber, CancellationToken ct);
 
     /// <summary>Creates the account. Fails with a validation or conflict error for a weak password or a taken email.</summary>
-    Task<Result<UserAccount>> CreateAsync(string fullName, string email, string phoneNumber, string password, CancellationToken ct);
+    /// <param name="savedWithIt">Gets the new account's id and adds records that must be saved together with it, or not at all.</param>
+    Task<Result<UserAccount>> CreateAsync(string fullName, string email, string phoneNumber, string password, CancellationToken ct, Action<Guid>? savedWithIt = null);
 
     /// <summary>Checks the password, counting failures towards a lockout and clearing them on success.</summary>
     Task<PasswordCheck> CheckPasswordAsync(Guid userId, string password, CancellationToken ct);

@@ -48,16 +48,14 @@ public sealed class AccountController(LandAdminApiClient api, ApiSession session
         }
         catch (ApiException e)
         {
-            foreach (var (field, messages) in e.Errors)
-                foreach (var m in messages) ModelState.AddModelError(FieldFor(field), m);
-            if (e.Errors.Count == 0) ModelState.AddModelError("", e.Message);
+            ShowErrors(e, form);
             form.Password = "";
             return View(form);
         }
     }
 
     [Authorize, HttpGet("")]
-    public IActionResult Index() => View(new AccountModel(Session.Auth!.User, Session.Workspace, Workspaces));
+    public IActionResult Index() => View(new AccountModel(Session.Auth!.User, Session.Workspace));
 
     [Authorize, HttpGet("verify-phone")]
     public IActionResult VerifyPhone() => View(new VerifyPhoneForm());
@@ -102,13 +100,4 @@ public sealed class AccountController(LandAdminApiClient api, ApiSession session
         await WebSession.SignOutAsync(HttpContext);
         return RedirectToAction("Index", "Home");
     }
-
-    private static string FieldFor(string apiField) => apiField switch
-    {
-        "fullName" => nameof(RegisterForm.FullName),
-        "email" => nameof(RegisterForm.Email),
-        "phoneNumber" => nameof(RegisterForm.PhoneNumber),
-        "password" => nameof(RegisterForm.Password),
-        _ => "",
-    };
 }
