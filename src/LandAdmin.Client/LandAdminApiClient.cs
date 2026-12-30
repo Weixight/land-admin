@@ -141,6 +141,21 @@ public sealed class LandAdminApiClient(HttpClient http, ApiSession session)
     public Task<PaymentDto> VoidPaymentAsync(Guid id, string reason, CancellationToken ct = default) => PostAsync<PaymentDto>($"payments/{id}/void", new VoidPaymentRequest(reason), ct);
     public Task<DownloadedFile> PaymentFileAsync(Guid id, CancellationToken ct = default) => DownloadAsync($"payments/{id}/file", ct);
 
+    // Realtors and their commission
+    public Task<List<RealtorDto>> RealtorsAsync(string? search = null, int take = 50, CancellationToken ct = default) =>
+        GetAsync<List<RealtorDto>>($"realtors{Query(("search", search), ("take", take.ToString()))}", ct);
+    public Task<RealtorDetailDto> RealtorAsync(Guid id, CancellationToken ct = default) => GetAsync<RealtorDetailDto>($"realtors/{id}", ct);
+    public Task<RealtorDto> AddRealtorAsync(SaveRealtorRequest realtor, CancellationToken ct = default) => PostAsync<RealtorDto>("realtors", realtor, ct);
+    public Task<RealtorDto> ChangeRealtorAsync(Guid id, SaveRealtorRequest realtor, CancellationToken ct = default) => CallAsync<RealtorDto>(HttpMethod.Put, $"realtors/{id}", realtor, ct);
+    public Task<PayoutDto> RecordPayoutAsync(Guid realtorId, RecordPayoutRequest payout, CancellationToken ct = default) => PostAsync<PayoutDto>($"realtors/{realtorId}/payouts", payout, ct);
+    public Task<PayoutDto> VoidPayoutAsync(Guid id, string reason, CancellationToken ct = default) => PostAsync<PayoutDto>($"payouts/{id}/void", new VoidPaymentRequest(reason), ct);
+    public Task<CommissionTermsDto> CommissionTermsAsync(CancellationToken ct = default) => GetAsync<CommissionTermsDto>("commissions/terms", ct);
+    public Task<CommissionTermsDto> ChangeCommissionTermsAsync(CommissionTermsDto terms, CancellationToken ct = default) => CallAsync<CommissionTermsDto>(HttpMethod.Put, "commissions/terms", terms, ct);
+    public Task<CommissionSummaryDto> CommissionSummaryAsync(CancellationToken ct = default) => GetAsync<CommissionSummaryDto>("commissions/summary", ct);
+    public Task<SaleCommissionDto> NameRealtorAsync(Guid allocationId, NameRealtorRequest realtor, CancellationToken ct = default) =>
+        CallAsync<SaleCommissionDto>(HttpMethod.Put, $"allocations/{allocationId}/realtor", realtor, ct);
+    public Task RemoveRealtorAsync(Guid allocationId, CancellationToken ct = default) => CallAsync<object?>(HttpMethod.Delete, $"allocations/{allocationId}/realtor", null, ct);
+
     // A subscriber's own land
     public Task<MyLandDto> MyLandAsync(CancellationToken ct = default) => GetAsync<MyLandDto>("my-land", ct);
 

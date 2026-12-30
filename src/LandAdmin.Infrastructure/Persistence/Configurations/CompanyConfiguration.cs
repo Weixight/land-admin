@@ -19,6 +19,9 @@ internal sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
         b.Property(c => c.Name).HasMaxLength(Company.MaxName).IsRequired();
         b.Property(c => c.LegalName).HasMaxLength(Company.MaxName).IsRequired();
         b.Ignore(c => c.StandardPlotSize);
+        b.Ignore(c => c.Commission);
+        b.Property(c => c.CommissionRate).HasPrecision(5, 2);
+        b.Property(c => c.CommissionTiming).HasConversion<string>().HasMaxLength(20);
         b.OwnsMany(c => c.PlotSizes, p =>
         {
             p.ToTable("plot_sizes");

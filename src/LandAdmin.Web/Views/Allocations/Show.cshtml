@@ -54,6 +54,34 @@
         }
         <a class="ghost" asp-controller="Estates" asp-action="Map" asp-route-id="@estate.EstateId" asp-route-plot="@estate.LandId">@Icon("map", 18) Show on the map</a>
         <a class="ghost" asp-controller="Subscribers" asp-action="Index" asp-route-id="@a.SubscriberId">@Icon("people", 18) Subscriber record</a></section>
+        @if (Model.Detail.Commission is not null || Model.Realtors.Count > 0)
+        {
+            var c = Model.Detail.Commission;
+            <section class="card pad stack" style="gap: 12px"><h2>Realtor</h2>
+            @if (c is null)
+            {
+                <p>None. The company sold this itself.</p>
+            }
+            else
+            {
+                <div>
+                    <div class="kv"><span>Brought by</span><a class="link" asp-controller="Realtors" asp-action="Index" asp-route-id="@c.RealtorId">@c.RealtorName</a></div>
+                    <div class="kv"><span>Commission</span><b>@(cancelled ? "None, the sale was cancelled" : $"{Display.Rate(c.Rate)}, {Display.Naira(c.Total)} in all")</b></div>
+                    <div class="kv"><span>Earned so far</span><b>@Display.Naira(c.Earned)</b></div>
+                    <div class="kv"><span>Paid to them</span><b>@Display.Naira(c.Paid)</b></div>
+                    <div class="kv"><span>@(c.Overpaid > 0 ? "Paid beyond what was earned" : "Owed now")</span><b>@Display.Naira(c.Overpaid > 0 ? c.Overpaid : c.Owed)</b></div>
+                </div>
+                <p class="sm mute">The commission is @Display.Earned(c.Timing). It is not printed on the letter.</p>
+            }
+            @if (Model.Realtors.Count > 0)
+            {
+                <details><summary class="link">@(c is null ? "Name a realtor" : "Change the realtor or rate")</summary><form asp-action="Realtor" asp-route-id="@a.Id" method="post" class="stack" style="padding-top: 10px">
+                    <label class="lab">Realtor<select name="realtor" class="inp" data-clears="rate">@if (c is not null) { <option value="">None, we sold it ourselves</option> }@foreach (var r in Model.Realtors) { <option value="@r.Id" selected="@(r.Id == c?.RealtorId)">@r.Name, @r.Phone</option> }</select></label>
+                    <label class="lab"><span>Commission (%) <span class="hint">leave it empty for a new realtor's usual rate</span></span><input name="rate" value="@(c is null ? null : FormattableString.Invariant($"{c.Rate:0.##}"))" class="inp" inputmode="decimal" /></label>
+                    <button type="submit" class="ghost">Save</button></form></details>
+            }
+            </section>
+        }
         @if (session.CanSell() && a.Status == "Reserved")
         {
             <form asp-action="Confirm" asp-route-id="@a.Id" method="post" class="card pad stack"><h2>Allot this land</h2>

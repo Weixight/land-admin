@@ -22,7 +22,8 @@
         {
             menu.Add(("Sales", [("allocations", "allot", "Allocations", Url.Action("Index", "Allocations", new { id = "" }), work?.ReadyToAllot ?? 0, "gold"),
                 ("subscribers", "people", "Subscribers", Url.Action("Index", "Subscribers", new { id = "" }), 0, ""), ("payments", "money", "Payments", Url.Action("Index", "Payments", new { id = "" }), 0, ""),
-                ("overdue", "late", "Overdue", Url.Action("Overdue", "Allocations", new { id = "" }), work?.Overdue ?? 0, "red")]));
+                ("overdue", "late", "Overdue", Url.Action("Overdue", "Allocations", new { id = "" }), work?.Overdue ?? 0, "red"),
+                ("realtors", "percent", "Realtors", Url.Action("Index", "Realtors", new { id = "" }), 0, "")]));
         }
         var company = new List<(string, string, string, string?, int, string)>();
         if (sees) { company.Add(("reports", "chart", "Reports", Url.Action("Index", "Reports", new { id = "" }), 0, "")); }

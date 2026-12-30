@@ -103,9 +103,9 @@ public sealed class WebTests(WebFactory web)
     }
 
     [Theory]
-    [InlineData("EstateManager", "/ /everything /estates /surveys /plans /account /search /allocations /overdue /reports /payments /subscribers /subscribers/new", "/team /activity /company")]
-    [InlineData("Approver", "/ /everything /estates /surveys /plans /account /search /allocations /overdue /reports /payments /subscribers /activity", "/team /payments/new")]
-    [InlineData("SurveyOfficer", "/ /everything /estates /surveys /plans /account /search", "/allocations /overdue /reports /subscribers /activity")]
+    [InlineData("EstateManager", "/ /everything /estates /surveys /plans /account /search /allocations /overdue /reports /payments /subscribers /subscribers/new /realtors /realtors/new", "/realtors/terms /team /activity /company")]
+    [InlineData("Approver", "/ /everything /estates /surveys /plans /account /search /allocations /overdue /reports /payments /subscribers /realtors /activity", "/realtors/new /team /payments/new")]
+    [InlineData("SurveyOfficer", "/ /everything /estates /surveys /plans /account /search", "/allocations /overdue /reports /subscribers /realtors /activity")]
     public async Task Every_page_in_the_menu_opens_for_the_roles_that_have_it(string role, string open, string closed)
     {
         var browser = await StaffAsync(role);
@@ -235,6 +235,66 @@ public sealed class WebTests(WebFactory web)
         }));
         Assert.Contains("300 acres", letter);
         Assert.Contains("₦255,000,000", letter);
+    }
+
+    [Fact]
+    public async Task A_realtor_is_added_named_on_a_sale_and_paid()
+    {
+        var manager = await StaffAsync("EstateManager");
+        var admin = await web.Api.AdminAsync();
+        var land = await (await admin.PostAsJsonAsync("/api/land", new CreateLandRequest("R" + Guid.NewGuid().ToString("N")[..8], "Realtor Court"))).ReadAsync<LandDto>();
+        var plots = await (await admin.PostAsJsonAsync($"/api/land/{land.Id}/layout", new SetOutLayoutRequest("A", 1, 1, new LandSizeDto(1, "Plot")))).ReadAsync<List<LandDto>>();
+
+        var form = new Dictionary<string, string> { ["Name"] = "Rita Realtor", ["Phone"] = "08095556666", ["Rate"] = "lots", ["Bank"] = "Test Bank", ["AccountNumber"] = "0123456789" };
+        var again = await TextAsync(await manager.SubmitAsync("/realtors/new", "/realtors/save", form));
+        Assert.Contains("Enter the commission as a percentage", again);
+        Assert.Contains("Rita Realtor", again);
+        form["Rate"] = "7.5%";
+        var res = await manager.SubmitAsync("/realtors/new", "/realtors/save", form);
+        var realtor = At(res);
+        Assert.Contains("7.5%", await TextAsync(res));
+
+        // Chosen while allotting, at the rate agreed for this buyer.
+        var id = realtor.Split('/')[^1];
+        res = await manager.SubmitAsync("/allot?estate=" + land.Id, "/allot", new()
+        {
+            ["Estate"] = land.Id.ToString(), ["By"] = "Plots", ["Plots[0]"] = plots[0].Id.ToString(), ["Kind"] = "Individual", ["Name"] = "Realtor Buyer", ["Phone"] = "08097778888",
+            ["Price"] = "2,000,000", ["Pay"] = "Once", ["RealtorId"] = id, ["CommissionRate"] = "5",
+        });
+        var allocation = At(res);
+        Assert.Contains("5%, ₦100,000 in all", await TextAsync(res));
+        Assert.Contains("6%, ₦120,000 in all", await TextAsync(await manager.SubmitAsync(allocation, allocation + "/realtor", new() { ["realtor"] = id, ["rate"] = "6" })));
+        var sale = Guid.Parse(allocation.Split('/')[^1]);
+        await (await admin.PostAsJsonAsync($"/api/allocations/{sale}/payments", new RecordPaymentRequest(Guid.NewGuid(), 1_000_000, DateOnly.FromDateTime(DateTime.UtcNow), "Cash", null, new PayerDto("Realtor Buyer")))).ReadAsync<PaymentDto>();
+
+        // What is owed is filled in already. An advance takes a clear yes.
+        Assert.Contains("value=\"60,000\"", await manager.GetStringAsync(realtor + "/pay"));
+        var payout = new Dictionary<string, string>
+        {
+            ["Id"] = Guid.CreateVersion7().ToString(), ["Parts[0].Sale"] = sale.ToString(), ["Parts[0].Amount"] = "70,000", ["PaidOn"] = DateTime.UtcNow.ToString("yyyy-MM-dd"), ["Method"] = "BankTransfer", ["Reference"] = "WEB-" + sale,
+        };
+        Assert.Contains("is more than the ₦60,000.00 owed", await TextAsync(await manager.SubmitAsync(realtor + "/pay", realtor + "/pay", payout)));
+        payout["Parts[0].Amount"] = "60,000";
+        var page = await TextAsync(await manager.SubmitAsync(realtor + "/pay", realtor + "/pay", payout));
+        Assert.Contains("Recorded ₦60,000 of commission.", page);
+        Assert.Contains("WEB-" + sale, page);
+        Assert.DoesNotContain("Cancel this payout", page);
+
+        var owner = await StaffAsync("Approver");
+        var cancel = System.Text.RegularExpressions.Regex.Match(await owner.GetStringAsync(realtor), "/realtors/[0-9a-f-]{36}/payouts/[0-9a-f-]{36}/cancel").Value;
+        Assert.Contains("The payout is cancelled.", await TextAsync(await owner.SubmitAsync(realtor, cancel, new() { ["reason"] = "Returned" })));
+        Assert.Contains("cancelled a commission payout of ₦60,000.00 to Rita Realtor: Returned", await TextAsync(await owner.GetAsync("/activity")));
+        Assert.Contains(realtor, await manager.GetStringAsync("/search?q=Rita"));
+    }
+
+    [Fact]
+    public async Task An_administrator_sets_the_usual_commission()
+    {
+        var browser = await SignInAsync(ApiFactory.AdminEmail, ApiFactory.AdminPassword);
+        Assert.Contains("0 to 100", await TextAsync(await browser.SubmitAsync("/realtors/terms", "/realtors/terms", new() { ["Rate"] = "120", ["Timing"] = "AsPaid" })));
+        var page = await TextAsync(await browser.SubmitAsync("/realtors/terms", "/realtors/terms", new() { ["Rate"] = "8", ["Timing"] = "WhenPaidUp" }));
+        await browser.SubmitAsync("/realtors/terms", "/realtors/terms", new() { ["Rate"] = "10", ["Timing"] = "AsPaid" }); // the other tests share this company
+        Assert.Contains("<b>8%</b> of the price, earned when the land is fully paid for", page);
     }
 
     [Fact]

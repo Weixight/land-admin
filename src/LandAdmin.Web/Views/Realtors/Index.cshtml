@@ -1,0 +1,100 @@
+@model RealtorsModel
+@{
+    ViewData["Title"] = "Realtors";
+    ViewData["Nav"] = "realtors";
+    var session = ViewData[nameof(ApiSession)] as ApiSession;
+    var sum = Model.Summary;
+}
+<main class="page">
+<div class="between"><partial name="_Title" model='("percent", "teal", "Realtors", "The people who bring your buyers, and the commission they earn.")' />@if (session.CanSell()) { <a class="btn" asp-action="New" asp-route-id="">@Icon("plus", 18) Add realtor</a> }</div>
+@if (sum.Realtors > 0)
+{
+    <section class="kpis" aria-label="All realtors together">
+        <div class="card pad"><div class="mute">Owed now</div><div class="big">@Display.Short(sum.Owed)</div><div>earned and not paid yet</div></div>
+        <div class="card pad"><div class="mute">Earned so far</div><div class="big">@Display.Short(sum.Earned)</div><div>on all sales</div></div>
+        <div class="card pad"><div class="mute">Paid to realtors</div><div class="big">@Display.Short(sum.Paid)</div><div>recorded here</div></div>
+        @if (sum.Overpaid > 0)
+        {
+            <div class="card pad"><div class="mute">Paid beyond what was earned</div><div class="big">@Display.Short(sum.Overpaid)</div><div>advances and cancelled sales</div></div>
+        }
+    </section>
+}
+<div class="box between"><span>Usual commission: <b>@Display.Rate(Model.Terms.Rate)</b> of the price, @Display.Earned(Model.Terms.Timing).</span>@if (session.IsAdmin()) { <a class="link" asp-action="Terms" asp-route-id="">Change it</a> }</div>
+<div class="beside">
+    <section class="card narrow" style="padding: 16px 14px">
+        <form method="get" action="@Url.Action("Index", new { id = "" })" role="search" style="padding: 0 6px 10px"><label class="lab">Search by name or phone<input name="search" type="search" value="@Model.Search" class="inp" /></label></form>
+        @foreach (var r in Model.List)
+        {
+            <a class="rowbtn pad" asp-action="Index" asp-route-id="@r.Id" asp-route-search="@Model.Search" aria-current="@(r.Id == Model.Open?.Realtor.Id ? "true" : null)"><span class="av @Display.Tone(r.Name)">@Display.Initials(r.Name)</span><span class="grow"><b>@r.Name</b><br /><span class="mute sm">@(r.IsActive ? "" : "Stopped, ")@Display.Count(r.Sales, "sale")</span></span><span class="r"><b>@Display.Naira(r.Owed)</b><br /><span class="mute sm">owed</span></span></a>
+        }
+        @if (Model.List.Count == 0)
+        {
+            <p class="empty">@(Model.Search is null ? "Nobody yet. Add the realtors who bring you buyers, then name them when you allot land." : "No realtor matches that search.")</p>
+        }
+        @if (Model.More)
+        {
+            <p class="mute sm" style="padding-top: 12px">Showing the first @Model.List.Count. Search to find others.</p>
+        }
+    </section>
+    @if (Model.Open is { } open)
+    {
+        var o = open.Realtor;
+        <section class="wide stack">
+            <div class="card pad between"><div class="row tight"><span class="av lg @Display.Tone(o.Name)">@Display.Initials(o.Name)</span><div><h2 style="font-size: 26px">@o.Name</h2><div class="mute">@o.Phone@(o.IsActive ? "" : ", no longer works with us")</div></div></div>
+            @if (session.CanSell())
+            {
+                <div class="row"><a class="ghost" asp-action="Edit" asp-route-id="@o.Id">@Icon("edit", 18) Change details</a>@if (o.Sales > 0) { <a class="btn" asp-action="Pay" asp-route-id="@o.Id">Record a payout</a> }</div>
+            }
+            </div>
+            <div class="two">
+                <div class="card pad"><h3>Commission</h3><div class="kv"><span>Their rate</span><b>@(o.Rate is { } own ? Display.Rate(own) : $"{Display.Rate(Model.Terms.Rate)}, the usual one")</b></div><div class="kv"><span>Earned so far</span><b>@Display.Naira(o.Earned)</b></div><div class="kv"><span>Paid to them</span><b>@Display.Naira(o.Paid)</b></div><div class="kv"><span>Owed now</span><b>@Display.Naira(o.Owed)</b></div>
+                    @if (o.Overpaid > 0)
+                    {
+                        <div class="kv"><span>Paid beyond what was earned</span><b>@Display.Naira(o.Overpaid)</b></div>
+                    }
+                </div>
+                <div class="card pad"><h3>Where to pay them</h3><div class="kv"><span>Bank</span><b>@(o.Bank ?? "Not given")</b></div><div class="kv"><span>Account number</span><b>@(o.AccountNumber ?? "Not given")</b></div><div class="kv"><span>Account name</span><b>@(o.AccountName ?? "Not given")</b></div><div class="kv"><span>Email</span><b>@(o.Email ?? "Not given")</b></div></div>
+            </div>
+            <section class="card tablewrap"><h2>Sales they brought</h2><table class="fold" style="min-width: 600px"><thead><tr><th>Subscriber and land</th><th class="r">Buyer has paid</th><th class="r">Earned</th><th class="r">Paid out</th><th class="r">Owed</th></tr></thead><tbody>
+            @foreach (var s in open.Sales)
+            {
+                var (a, c) = (s.Allocation, s.Commission);
+                <tr><td><a class="link" asp-controller="Allocations" asp-action="Show" asp-route-id="@a.Id">@a.SubscriberName</a><br /><span class="mute">@Display.Parcels(a), @Display.EstateOf(a)@(a.Status == "Cancelled" ? ", cancelled" : "")</span></td>
+                <td class="r nowrap" data-label="Buyer has paid">@Display.Naira(a.Paid)<br /><span class="mute">of @Display.Naira(a.Price)</span></td><td class="r nowrap" data-label="Earned">@Display.Naira(c.Earned)<br /><span class="mute">at @Display.Rate(c.Rate)</span></td><td class="r nowrap" data-label="Paid out">@Display.Naira(c.Paid)</td>
+                <td class="r b nowrap" data-label="Owed">@Display.Naira(c.Owed)@if (c.Overpaid > 0) { <br /><span class="sm danger">@Display.Naira(c.Overpaid) too much</span> }</td></tr>
+            }
+            @if (open.Sales.Count == 0)
+            {
+                <tr><td colspan="5" class="empty">None yet. Choose this realtor when you allot land, or on the page of land already allotted.</td></tr>
+            }
+            </tbody></table></section>
+            <section class="card pad"><h2>Payouts</h2>
+            @foreach (var p in open.Payouts)
+            {
+                <div style="padding: 12px 0; border-top: 1px solid var(--line-soft)">
+                    <div class="between"><span><b>@Display.Naira(p.Amount)</b> on @Display.Day(p.PaidOn)<br /><span class="mute">@Display.Method(p.Method)@(p.Reference is null ? "" : ", " + p.Reference), recorded by @p.RecordedByName</span></span>
+                    @if (p.VoidedAt is not null) { <span class="pill red">Cancelled</span> }</div>
+                    @foreach (var x in p.Parts) { <div class="sm mute">@Display.Naira(x.Amount) for @x.SubscriberName, @string.Join(", ", x.LandReferences.Take(3))@(x.LandReferences.Count > 3 ? $" and {x.LandReferences.Count - 3} more" : "")</div> }
+                    @if (p.Note is not null)
+                    {
+                        <div class="sm">@p.Note</div>
+                    }
+                    @if (p.VoidedAt is { } when)
+                    {
+                        <div class="sm danger">Cancelled on @Display.Day(when) by @p.VoidedByName. @p.VoidReason</div>
+                    }
+                    else if (session.CanVoid())
+                    {
+                        <details><summary class="link danger">Cancel this payout</summary><form asp-action="CancelPayout" asp-route-id="@o.Id" asp-route-payout="@p.Id" method="post" class="stack" style="padding-top: 10px"><p class="sm">For a payout entered wrongly or returned by the bank. It stays on the record, and the commission is owed again.</p><label class="lab">Reason<input name="reason" class="inp" maxlength="1000" required /></label><button type="submit" class="ghost danger">Cancel the payout</button></form></details>
+                    }
+                </div>
+            }
+            @if (open.Payouts.Count == 0)
+            {
+                <p class="mute" style="padding-top: 8px">Nothing has been paid to them yet.</p>
+            }
+            </section>
+        </section>
+    }
+</div>
+</main>

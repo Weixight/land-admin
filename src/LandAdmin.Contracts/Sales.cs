@@ -21,8 +21,11 @@ public sealed record ParcelPriceDto(Guid LandId, decimal Price);
 /// <param name="AgreedOn">Today if left out.</param>
 /// <param name="Months">How many monthly payments follow the first one. With none, the whole price is due on the agreed day.</param>
 /// <param name="FirstPayment">Due on the agreed day, when the rest is paid monthly.</param>
+/// <param name="RealtorId">Who brought the buyer, if a realtor did.</param>
+/// <param name="CommissionRate">Percent agreed for this sale. The realtor's own rate, or the company's, if left out.</param>
 public sealed record CreateAllocationRequest(
-    Guid SubscriberId, IReadOnlyList<ParcelPriceDto> Parcels, DateOnly? AgreedOn = null, string? FileNumber = null, int Months = 0, decimal? FirstPayment = null);
+    Guid SubscriberId, IReadOnlyList<ParcelPriceDto> Parcels, DateOnly? AgreedOn = null, string? FileNumber = null, int Months = 0, decimal? FirstPayment = null,
+    Guid? RealtorId = null, decimal? CommissionRate = null);
 
 /// <param name="DespiteBalance">Allot the land although it is not fully paid for.</param>
 public sealed record ConfirmAllocationRequest(bool DespiteBalance = false, string? Remarks = null);
@@ -46,7 +49,8 @@ public sealed record AllocationDto(
     DateOnly AgreedOn, DateTimeOffset? AllottedAt, DateTimeOffset? CancelledAt, string? Remarks,
     decimal FirstPayment, int Months, decimal MonthlyPayment, string Standing, decimal Overdue, DateOnly? NextDueOn, decimal? NextDueAmount);
 
-public sealed record AllocationDetailDto(AllocationDto Allocation, IReadOnlyList<PaymentDto> Payments);
+/// <param name="Commission">Empty when no realtor brought the buyer. It is for staff only, so it is not part of AllocationDto, which subscribers get too.</param>
+public sealed record AllocationDetailDto(AllocationDto Allocation, IReadOnlyList<PaymentDto> Payments, SaleCommissionDto? Commission);
 
 /// <summary>Who handed over the money. Often not the subscriber.</summary>
 /// <param name="Relationship">To the subscriber, such as "Self", "Spouse" or "Employer".</param>

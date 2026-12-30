@@ -107,6 +107,55 @@ void main() {
     expect(api.requests.where((r) => r.url.path.endsWith('/allot')), isEmpty);
   });
 
+  testWidgets('a sale names its realtor, at their own rate unless it is changed', (tester) async {
+    Map<String, dynamic>? sale;
+    final api = estateApi()
+      ..on('GET', '/api/subscribers', (_) => FakeApi.json([{'id': 'su-1', 'name': 'Bello Sample', 'phone': '+2348000000002', 'email': null, 'address': null, 'nextOfKinName': null, 'nextOfKinPhone': null, 'parcelCount': 0, 'squareMetres': 0, 'balance': 0, 'overdue': 0}]))
+      ..on('POST', '/api/allocations', (r) {
+        sale = body(r);
+        return FakeApi.json(allocation, 201);
+      });
+    await openApp(tester, api);
+    await tap(tester, byKey('tab-1'));
+    await tapPlot(tester, east: true);
+    await tap(tester, byKey('allot'));
+    await tap(tester, find.text('New subscriber'));
+    await tap(tester, find.text('Bello Sample, +2348000000002').last);
+    await tester.enterText(byKey('price'), '3,000,000');
+    await tap(tester, find.text('None, we sold it ourselves'));
+    await tap(tester, find.text('Gbenga Sample, +2348000000021').last);
+    expect(find.text('Up to ₦225,000 when the land is fully paid for.'), findsOneWidget);
+    await tester.enterText(byKey('commission'), '101');
+    await tap(tester, byKey('save'));
+    expect(sale, isNull);
+    await tester.enterText(byKey('commission'), '5');
+    await tap(tester, byKey('save'));
+    expect(sale, containsPair('realtorId', 're-1'));
+    expect(sale, containsPair('commissionRate', 5.0));
+  });
+
+  testWidgets('realtors show what they are owed, and a new one can be added', (tester) async {
+    Map<String, dynamic>? added;
+    final api = estateApi()
+      ..on('POST', '/api/realtors', (r) {
+        added = body(r);
+        return FakeApi.json(realtor, 201);
+      });
+    await openApp(tester, api);
+    await tap(tester, byKey('tab-4'));
+    await tap(tester, byKey('more-realtors'));
+    expect(find.text('₦35,000'), findsOneWidget);
+    await tap(tester, byKey('add-realtor'));
+    await tester.enterText(byKey('name'), 'Halima Sample');
+    await tester.enterText(byKey('phone'), '08000000022');
+    await tap(tester, byKey('save'));
+    expect(added, containsPair('name', 'Halima Sample'));
+    await tap(tester, find.text('Gbenga Sample'));
+    expect(find.text('Bello Sample'), findsOneWidget);
+    expect(find.textContaining('COM-1'), findsOneWidget);
+    expect(find.text('7.5%'), findsOneWidget);
+  });
+
   testWidgets('a payment by someone else keeps their details, and a repeat of a reference must be confirmed', (tester) async {
     final sent = <Map<String, dynamic>>[];
     final api = estateApi()
@@ -218,7 +267,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 1.5;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await openApp(tester, estateApi(), size: const Size(340, 640));
-    for (final page in ['tab-1', 'tab-2', 'tab-3', 'tab-4', 'more-subscribers', 'tab-4', 'more-allocations', 'tab-4', 'more-overdue', 'remind-al-1']) {
+    for (final page in ['tab-1', 'tab-2', 'tab-3', 'tab-4', 'more-subscribers', 'tab-4', 'more-allocations', 'tab-4', 'more-realtors', 'tab-4', 'more-overdue', 'remind-al-1']) {
       await tap(tester, byKey(page));
       // A second tap on a tab goes back to its first page.
       if (page == 'tab-4') await tap(tester, byKey(page));

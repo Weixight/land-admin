@@ -126,6 +126,8 @@ public sealed class Overview(
         var phone = PhoneNumbers.Normalize(text) ?? text;
         hits.AddRange((await db.Subscribers.Where(s => s.Name.Contains(text) || s.Phone.Contains(phone) || s.FileNumber == text).OrderBy(s => s.Name).Take(HitsOfAKind)
             .Select(s => new { s.Id, s.Name, s.Phone }).ToListAsync(ct)).Select(s => new SearchHitDto("Subscriber", s.Id, null, s.Name, s.Phone, "Subscriber")));
+        hits.AddRange((await db.Realtors.Where(r => r.Name.Contains(text) || r.Phone.Contains(phone)).OrderBy(r => r.Name).Take(HitsOfAKind)
+            .Select(r => new { r.Id, r.Name, r.Phone }).ToListAsync(ct)).Select(r => new SearchHitDto("Realtor", r.Id, null, r.Name, r.Phone, "Realtor")));
         hits.AddRange((await db.Payments.Where(p => p.Reference!.Contains(text)).OrderByDescending(p => p.PaidOn).Take(HitsOfAKind)
             .Select(p => new { p.Id, p.Reference, p.Payer.Name, p.PaidOn, p.Amount }).ToListAsync(ct))
             .Select(p => new SearchHitDto("Payment", p.Id, null, p.Reference!, $"{p.Name}, {p.PaidOn:d MMM yyyy}", $"₦{p.Amount:#,0.##}")));

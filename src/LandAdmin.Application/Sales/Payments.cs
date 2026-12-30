@@ -12,7 +12,7 @@ namespace LandAdmin.Application.Sales;
 /// <summary>Records of money received for land, with who paid it and the payment reference. Nothing is collected online.</summary>
 public sealed class Payments(
     IApplicationDbContext db, ICurrentUser current, IIdentityService identity,
-    Allocations allocations, FileStore files, AuditLog audit, TimeProvider clock)
+    Allocations allocations, Commissions commissions, FileStore files, AuditLog audit, TimeProvider clock)
 {
     /// <param name="search">Part of a payment reference, a payer's or subscriber's name, or the land.</param>
     public async Task<Result<IReadOnlyList<PaymentDto>>> ListAsync(string? search, string? method, DateOnly? from, DateOnly? to, int? skip, int? take, CancellationToken ct)
@@ -56,7 +56,8 @@ public sealed class Payments(
         var allocation = await allocations.GetAsync(allocationId, ct);
         if (allocation.Error is { } error) return error;
         return new AllocationDetailDto(allocation.Value!, await ToDtosAsync(
-            db.Payments.Where(p => p.AllocationId == allocationId).OrderBy(p => p.PaidOn).ThenBy(p => p.CreatedAt), ct));
+            db.Payments.Where(p => p.AllocationId == allocationId).OrderBy(p => p.PaidOn).ThenBy(p => p.CreatedAt), ct),
+            (await commissions.OfSalesAsync(db.Allocations.Where(a => a.Id == allocationId), ct)).SingleOrDefault());
     }
 
     public async Task<Result<PaymentDto>> GetAsync(Guid id, CancellationToken ct) =>

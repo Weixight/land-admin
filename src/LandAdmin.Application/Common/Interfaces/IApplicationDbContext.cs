@@ -26,6 +26,8 @@ public interface IApplicationDbContext
     DbSet<Subscriber> Subscribers { get; }
     DbSet<Allocation> Allocations { get; }
     DbSet<Payment> Payments { get; }
+    DbSet<Realtor> Realtors { get; }
+    DbSet<CommissionPayout> CommissionPayouts { get; }
 
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 }

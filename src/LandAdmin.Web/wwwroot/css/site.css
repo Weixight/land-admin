@@ -200,4 +200,5 @@ dialog { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); 
   .fold { min-width: 0 !important; } .fold thead { display: none; } .fold tbody, .fold td { display: block; } .fold tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 14px; border-bottom: 1px solid var(--line-soft); }
   .fold tr[aria-current] { background: var(--plum-soft); }
   .fold td { padding: 0; border: 0; text-align: left; } .fold td:first-child, .fold td[colspan] { flex-basis: 100%; } .fold td.r:not(.b) { margin-left: auto; text-align: right; }
+  .fold td[data-label]::before { content: attr(data-label); display: block; font-size: 13px; font-weight: 400; color: var(--mute); } .fold td[data-label].r { margin-left: 0; text-align: left; }
 }

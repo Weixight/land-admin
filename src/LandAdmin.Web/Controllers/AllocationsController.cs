@@ -63,8 +63,9 @@ public sealed class AllocationsController(LandAdminApiClient api, ApiSession ses
             now = 3;
             var lands = (await Api.LandAsync(form.Estate, Aborted)).Allotments.Where(a => form.Plots.Contains(a.Id)).ToList();
             var monthly = form.Pay == "Monthly";
+            var rate = form.RealtorId is null ? null : Display.ReadRate(form.CommissionRate);
             var made = await Api.AllocateAsync(new CreateAllocationRequest(form.SubscriberId.Value, Share(Display.ReadMoney(form.Price)!.Value, lands), form.AgreedOn, form.FileNumber,
-                monthly ? form.Months!.Value : 0, monthly ? Display.ReadMoney(form.FirstPayment) : null), Aborted);
+                monthly ? form.Months!.Value : 0, monthly ? Display.ReadMoney(form.FirstPayment) : null, form.RealtorId, rate), Aborted);
             if (form.AllotNow) await Api.ConfirmAllocationAsync(made.Id, new ConfirmAllocationRequest(DespiteBalance: true), Aborted);
             return RedirectToAction(nameof(Show), new { id = made.Id, fresh = true });
         }
@@ -82,7 +83,23 @@ public sealed class AllocationsController(LandAdminApiClient api, ApiSession ses
     {
         var detail = await Api.AllocationAsync(id, Aborted);
         var estate = detail.Allocation.Parcels[0].EstateId;
-        return View(new AllocationModel(detail, Session.Workspace!, MapData.Plain(await Api.MapAsync(estate, Aborted), []), fresh));
+        var realtors = Session.CanSell() && detail.Allocation.Status != "Cancelled" ? await Api.RealtorsAsync(take: 200, ct: Aborted) : [];
+        return View(new AllocationModel(detail, Session.Workspace!, MapData.Plain(await Api.MapAsync(estate, Aborted), []), fresh,
+            realtors.Where(r => r.IsActive || r.Id == detail.Commission?.RealtorId).ToList()));
+    }
+
+    /// <summary>Names the realtor for land already sold, changes the rate, or with no realtor chosen takes the name off.</summary>
+    [HttpPost("allocations/{id:guid}/realtor")]
+    public Task<IActionResult> Realtor(Guid id, Guid? realtor, string? rate)
+    {
+        var next = RedirectToAction(nameof(Show), new { id });
+        if (realtor is not { } chosen) return DoAsync(() => Api.RemoveRealtorAsync(id, Aborted), "This sale has no realtor now.", next);
+        if (!string.IsNullOrWhiteSpace(rate) && Display.ReadRate(rate) is null)
+        {
+            Flash("Enter the commission as a percentage, such as 7.5.", error: true);
+            return Task.FromResult<IActionResult>(next);
+        }
+        return DoAsync(() => Api.NameRealtorAsync(id, new NameRealtorRequest(chosen, Display.ReadRate(rate)), Aborted), "The realtor and commission are saved.", next);
     }
 
     [HttpPost("allocations/{id:guid}/confirm")]
@@ -101,6 +118,7 @@ public sealed class AllocationsController(LandAdminApiClient api, ApiSession ses
         if (Display.ReadMoney(f.Price) is not > 0) return (3, "Enter the agreed price.");
         if (f.Pay == "Monthly" && f.Months is not > 0) return (3, "Enter how many monthly payments there will be.");
         if (f.Pay == "Monthly" && Display.ReadMoney(f.FirstPayment) is not >= 0) return (3, "Enter the first payment. It can be zero.");
+        if (f.RealtorId is not null && !string.IsNullOrWhiteSpace(f.CommissionRate) && Display.ReadRate(f.CommissionRate) is not (>= 0 and <= 100)) return (3, "Enter the commission as a percentage from 0 to 100.");
         return null;
     }
 
@@ -123,6 +141,7 @@ public sealed class AllocationsController(LandAdminApiClient api, ApiSession ses
         // A plot someone else took in the meantime can't stay chosen.
         form.Plots.RemoveAll(p => !detail.Allotments.Any(a => a.Id == p && a.Availability == "Available"));
         return View(nameof(Allot), new AllotModel(form, step, error, estates ?? await Api.LandsAsync(Aborted), detail,
-            MapData.Of(await Api.MapAsync(form.Estate, Aborted), detail.Allotments), await Api.SubscribersAsync(take: 200, ct: Aborted)));
+            MapData.Of(await Api.MapAsync(form.Estate, Aborted), detail.Allotments), await Api.SubscribersAsync(take: 200, ct: Aborted),
+            (await Api.RealtorsAsync(take: 200, ct: Aborted)).Where(r => r.IsActive).ToList(), await Api.CommissionTermsAsync(Aborted)));
     }
 }

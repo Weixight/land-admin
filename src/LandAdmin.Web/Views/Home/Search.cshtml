@@ -6,12 +6,12 @@
     string? Link(SearchHitDto h) => h.Kind switch
     {
         "Estate" => Url.Action("Map", "Estates", new { id = h.Id }), "Land" => Url.Action("Map", "Estates", new { id = h.ParentId, plot = h.Id }),
-        "Subscriber" => Url.Action("Index", "Subscribers", new { id = h.Id }), _ => Url.Action("Index", "Payments", new { id = h.Id }),
+        "Subscriber" => Url.Action("Index", "Subscribers", new { id = h.Id }), "Realtor" => Url.Action("Index", "Realtors", new { id = h.Id }), _ => Url.Action("Index", "Payments", new { id = h.Id }),
     };
-    static (string, string) Look(SearchHitDto h) => h.Kind switch { "Estate" => ("map", "land"), "Land" => ("pin", "land"), "Subscriber" => ("people", "plum"), _ => ("money", "gold") };
+    static (string, string) Look(SearchHitDto h) => h.Kind switch { "Estate" => ("map", "land"), "Land" => ("pin", "land"), "Subscriber" => ("people", "plum"), "Realtor" => ("percent", "teal"), _ => ("money", "gold") };
 }
 @if (part) { Hits(); } else {
-<main class="page"><partial name="_Title" model='("search", "slate", "Search", "Plots, estates, subscribers and payment references in one place.")' />
+<main class="page"><partial name="_Title" model='("search", "slate", "Search", "Plots, estates, subscribers, realtors and payment references in one place.")' />
     <section class="card pad" style="max-width: 900px">@{ Hits(); }</section></main>
 }
 @{ void Hits() {

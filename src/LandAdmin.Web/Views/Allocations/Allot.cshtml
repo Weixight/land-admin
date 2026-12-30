@@ -61,9 +61,14 @@
                 <div class="grid2" id="monthly"><label class="lab">First payment (₦)<input name="FirstPayment" value="@f.FirstPayment" class="inp" inputmode="decimal" data-money /></label><label class="lab">Months after that<input name="Months" value="@f.Months" class="inp" type="number" min="1" max="120" step="1" /></label></div>
                 <p id="then" class="box sun b" role="status"></p>
                 <div class="grid2"><label class="lab">Agreed on<input name="AgreedOn" value="@((f.AgreedOn ?? Display.Today).ToString("yyyy-MM-dd"))" max="@Display.Today.ToString("yyyy-MM-dd")" type="date" class="inp" /></label><label class="lab"><span>Your file number <span class="hint">optional</span></span><input name="FileNumber" value="@f.FileNumber" class="inp" maxlength="60" /></label></div>
+                @if (Model.Realtors.Count > 0)
+                {
+                    <div class="grid2"><label class="lab"><span>Realtor <span class="hint">who brought the buyer</span></span><select name="RealtorId" class="inp"><option value="">None, we sold it ourselves</option>@foreach (var r in Model.Realtors) { <option value="@r.Id" selected="@(r.Id == f.RealtorId)" data-rate="@FormattableString.Invariant($"{r.Rate ?? Model.Terms.Rate:0.##}")">@r.Name, @r.Phone</option> }</select></label>
+                    <label class="lab" id="cut"><span>Commission (%) <span class="hint">of the agreed price</span></span><input name="CommissionRate" value="@f.CommissionRate" class="inp" inputmode="decimal" /></label></div>
+                }
             </section>
             <section class="stack" data-page="4">
-                <div><div class="kv"><span>Land</span><b data-show="land"></b></div><div class="kv"><span>Size</span><b data-show="size"></b></div><div class="kv"><span>Subscriber</span><b data-show="who"></b></div><div class="kv"><span>Agreed price</span><b data-show="price"></b></div><div class="kv"><span>Payment</span><b data-show="plan"></b></div></div>
+                <div><div class="kv"><span>Land</span><b data-show="land"></b></div><div class="kv"><span>Size</span><b data-show="size"></b></div><div class="kv"><span>Subscriber</span><b data-show="who"></b></div><div class="kv"><span>Agreed price</span><b data-show="price"></b></div><div class="kv"><span>Payment</span><b data-show="plan"></b></div><div class="kv" id="through" hidden><span>Realtor</span><b data-show="realtor"></b></div></div>
                 <fieldset class="stack-s"><legend class="vh">What happens now</legend>
                     <label class="choice"><input type="radio" name="AllotNow" value="false" checked="@(!f.AllotNow)" /><span><b>Reserve it until it is paid for</b><br />Nobody else can take it. You allot it when the money is complete.</span></label>
                     <label class="choice"><input type="radio" name="AllotNow" value="true" checked="@f.AllotNow" /><span><b>Allot it now, before it is paid for</b><br /><span data-show="price"></span> is recorded as still to be paid.</span></label></fieldset>

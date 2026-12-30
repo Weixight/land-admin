@@ -58,6 +58,28 @@ internal static class SalesEndpoints
         api.MapPost("/allocations/{id:guid}/cancel", async (Guid id, CancelAllocationRequest req, Allocations allocations, CancellationToken ct) =>
             (await allocations.CancelAsync(id, req, ct)).ToHttp()).RequireRole(CanView);
 
+        api.MapGet("/commissions/terms", (Commissions commissions, CancellationToken ct) => commissions.TermsAsync(ct)).RequireRole(CanView);
+        api.MapPut("/commissions/terms", async (CommissionTermsDto req, Commissions commissions, CancellationToken ct) =>
+            (await commissions.ChangeTermsAsync(req, ct)).ToHttp()).RequireRole(CompanyRole.Administrator);
+        api.MapGet("/commissions/summary", (Commissions commissions, CancellationToken ct) => commissions.SummaryAsync(ct)).RequireRole(CanView);
+        api.MapPut("/allocations/{id:guid}/realtor", async (Guid id, NameRealtorRequest req, Commissions commissions, CancellationToken ct) =>
+            (await commissions.NameRealtorAsync(id, req, ct)).ToHttp()).RequireRole(CanSell);
+        api.MapDelete("/allocations/{id:guid}/realtor", async (Guid id, Commissions commissions, CancellationToken ct) =>
+            (await commissions.RemoveRealtorAsync(id, ct)).ToHttp(Results.NoContent())).RequireRole(CanSell);
+
+        api.MapGet("/realtors", (string? search, int? skip, int? take, Realtors realtors, CancellationToken ct) =>
+            realtors.ListAsync(search, skip, take, ct)).RequireRole(CanView);
+        api.MapPost("/realtors", async (SaveRealtorRequest req, Realtors realtors, CancellationToken ct) =>
+            (await realtors.AddAsync(req, ct)).ToHttp(r => Results.Created($"/api/realtors/{r.Id}", r))).RequireRole(CanSell);
+        api.MapGet("/realtors/{id:guid}", async (Guid id, Realtors realtors, CancellationToken ct) =>
+            (await realtors.GetAsync(id, ct)).ToHttp()).RequireRole(CanView);
+        api.MapPut("/realtors/{id:guid}", async (Guid id, SaveRealtorRequest req, Realtors realtors, CancellationToken ct) =>
+            (await realtors.UpdateAsync(id, req, ct)).ToHttp()).RequireRole(CanSell);
+        api.MapPost("/realtors/{id:guid}/payouts", async (Guid id, RecordPayoutRequest req, Commissions commissions, CancellationToken ct) =>
+            (await commissions.RecordPayoutAsync(id, req, ct)).ToHttp()).RequireRole(CanSell);
+        api.MapPost("/payouts/{id:guid}/void", async (Guid id, VoidPaymentRequest req, Commissions commissions, CancellationToken ct) =>
+            (await commissions.VoidPayoutAsync(id, req, ct)).ToHttp()).RequireRole(CanVoid);
+
         api.MapGet("/payments", async (string? search, string? method, DateOnly? from, DateOnly? to, int? skip, int? take, Payments payments, CancellationToken ct) =>
             (await payments.ListAsync(search, method, from, to, skip, take, ct)).ToHttp()).RequireRole(CanView);
         api.MapGet("/payments/total", async (string? search, string? method, DateOnly? from, DateOnly? to, Payments payments, CancellationToken ct) =>

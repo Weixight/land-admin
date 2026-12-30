@@ -81,7 +81,33 @@ public sealed class Allocation : Entity
 
     public IReadOnlyList<AllocatedParcel> Parcels => _parcels;
 
+    /// <summary>Who brought the buyer. Null when the company sold it itself.</summary>
+    public Guid? RealtorId { get; private set; }
+    public decimal? CommissionRate { get; private set; }
+    public CommissionTiming? CommissionTiming { get; private set; }
+
+    /// <summary>Copied from the company or the realtor when they were named, so later changes don't touch this sale.</summary>
+    public CommissionTerms? Commission => RealtorId is null ? null : new(CommissionRate!.Value, CommissionTiming!.Value);
+
     public void Touch() => Revision++;
+
+    /// <summary>Names the realtor and the terms agreed for this sale.</summary>
+    public void SoldThrough(Realtor realtor, CommissionTerms terms)
+    {
+        if (Status == AllocationStatus.Cancelled) throw new InvalidOperationException("This allocation is cancelled.");
+        CommissionTerms.RequireRate(terms.Rate);
+        (RealtorId, CommissionRate, CommissionTiming) = (realtor.Id, terms.Rate, terms.Timing);
+        Touch();
+    }
+
+    public void SoldDirectly()
+    {
+        (RealtorId, CommissionRate, CommissionTiming) = (null, null, null);
+        Touch();
+    }
+
+    /// <summary>What the realtor has earned here so far. Nothing on a sale that was cancelled.</summary>
+    public decimal CommissionEarned(decimal paid) => Status == AllocationStatus.Cancelled ? 0 : Commission?.Earned(Price, paid) ?? 0;
 
     public void Allot(Guid userId, string? remarks, DateTimeOffset at)
     {

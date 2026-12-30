@@ -25,6 +25,8 @@
     const n = window.number(e.target.value);
     if (n !== null) e.target.value = n.toLocaleString('en-NG', { maximumFractionDigits: 2 });
   });
+  // Choosing something else empties a field that was about the last choice.
+  document.addEventListener('change', (e) => { const about = e.target.dataset?.clears; if (about) e.target.form.elements[about].value = ''; });
   // One press sends a form once.
   document.addEventListener('submit', (e) => {
     if (e.defaultPrevented) return;

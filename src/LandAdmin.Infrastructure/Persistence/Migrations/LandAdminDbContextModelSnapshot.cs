@@ -65,6 +65,15 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<decimal>("CommissionRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("CommissionTiming")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -535,6 +544,14 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("CancelledAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<decimal?>("CommissionRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("CommissionTiming")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -552,6 +569,9 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("Price")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid?>("RealtorId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Remarks")
                         .HasMaxLength(1000)
@@ -580,11 +600,72 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("[FileNumber] IS NOT NULL");
 
+                    b.HasIndex("RealtorId");
+
                     b.HasIndex("Status");
 
                     b.HasIndex("SubscriberId");
 
                     b.ToTable("allocations", (string)null);
+                });
+
+            modelBuilder.Entity("LandAdmin.Domain.Sales.CommissionPayout", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("PaidFrom")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateOnly>("PaidOn")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("RealtorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RecordedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTimeOffset?>("VoidedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("VoidedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RealtorId");
+
+                    b.HasIndex("RecordedByUserId");
+
+                    b.HasIndex("Reference");
+
+                    b.ToTable("commission_payouts", (string)null);
                 });
 
             modelBuilder.Entity("LandAdmin.Domain.Sales.Payment", b =>
@@ -651,6 +732,58 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                     b.HasIndex("Reference");
 
                     b.ToTable("payments", (string)null);
+                });
+
+            modelBuilder.Entity("LandAdmin.Domain.Sales.Realtor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AccountName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("AccountNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Bank")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal?>("Rate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name");
+
+                    b.HasIndex("Phone", "Name")
+                        .IsUnique();
+
+                    b.ToTable("realtors", (string)null);
                 });
 
             modelBuilder.Entity("LandAdmin.Domain.Sales.Subscriber", b =>
@@ -1147,6 +1280,11 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LandAdmin.Domain.Sales.Allocation", b =>
                 {
+                    b.HasOne("LandAdmin.Domain.Sales.Realtor", null)
+                        .WithMany()
+                        .HasForeignKey("RealtorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("LandAdmin.Domain.Sales.Subscriber", null)
                         .WithMany()
                         .HasForeignKey("SubscriberId")
@@ -1182,6 +1320,51 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Parcels");
+                });
+
+            modelBuilder.Entity("LandAdmin.Domain.Sales.CommissionPayout", b =>
+                {
+                    b.HasOne("LandAdmin.Domain.Sales.Realtor", null)
+                        .WithMany()
+                        .HasForeignKey("RealtorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LandAdmin.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsMany("LandAdmin.Domain.Sales.PayoutPart", "Parts", b1 =>
+                        {
+                            b1.Property<Guid>("PayoutId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<Guid>("AllocationId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<decimal>("Amount")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
+                            b1.HasKey("PayoutId", "AllocationId");
+
+                            b1.HasIndex("AllocationId");
+
+                            b1.ToTable("commission_payout_parts", (string)null);
+
+                            b1.HasOne("LandAdmin.Domain.Sales.Allocation", null)
+                                .WithMany()
+                                .HasForeignKey("AllocationId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired();
+
+                            b1.WithOwner()
+                                .HasForeignKey("PayoutId");
+                        });
+
+                    b.Navigation("Parts");
                 });
 
             modelBuilder.Entity("LandAdmin.Domain.Sales.Payment", b =>

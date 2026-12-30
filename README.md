@@ -134,8 +134,21 @@ The surveyor's licence number is recorded as typed; it is not checked against a 
 - **Allocation.** Reserve one or more pieces for a subscriber, confirm the allotment, or cancel it, which frees the land and keeps the record. A piece is held by one allocation at a time, and two people reserving it at once can't both succeed. Allotting land that isn't fully paid for has to be asked for.
 - **Payments.** Money is recorded, never collected online: amount, date, method, reference, payer details, receiving account, and a scan of the teller. A repeated reference or an overpayment is refused unless it is accepted on purpose. Payments are never edited or deleted. An Approver or Administrator voids a wrong one, with the reason.
 - **Payment plans.** The price is due at once, or as a first payment and equal monthly ones. What is overdue is worked out from the plan and the payments.
+- **Realtors.** See [Realtors and commission](#realtors-and-commission).
 - **My land.** Subscribers sign in with their own account. Once they confirm a phone number, they see the land and payments the company has recorded under that number.
 - **Who.** Estate managers and administrators sell and record payments. Approvers also see it all. Survey staff see who holds a plot, but not contact details or money.
+
+## Realtors and commission
+
+A realtor brings a buyer and is paid a percentage of the price. They are kept under **Realtors** and need no account in the app.
+
+- **Rate.** The rate agreed for the sale, or else the realtor's own, or else the company's usual one (10% to start with). An Administrator changes the usual one under **Realtors**. A sale keeps the terms it was made with.
+- **When it is earned.** Either a share of each payment as the subscriber makes it (the setting to start with), or all of it once the land is fully paid for. It is worked out from the payments each time, so cancelling a payment takes its commission back.
+- **Payouts.** Commission paid to a realtor is recorded, never sent, for one sale or several at once. More than is owed is refused unless it is marked as an advance. An Approver or Administrator cancels a wrong one, with the reason.
+- **Cancelled sales** earn nothing. What was already paid on them shows as paid beyond what was earned, and is not taken off what is owed on other sales.
+- **Who.** Estate managers and administrators add realtors, name them on sales and record payouts (web only). Approvers see it all. Survey staff and subscribers see none of it.
+
+Withholding tax on commission is not worked out. Amounts are before any deduction.
 
 ## Overview, reports and reminders
 
@@ -144,7 +157,7 @@ The surveyor's licence number is recorded as typed; it is not checked against a 
 - **Reports** (`GET /api/sales/report`): money received in each of the last twelve months, how people paid, and how each estate stands. Cancelled payments are left out.
 - **Overdue** (`GET /api/sales/overdue`): who is behind on their plan, and by how many days.
 - **Reminders** (`/api/allocations/{id}/reminder`): the server writes the message. It sends it by SMS at most once a day for each allocation, and refuses while no SMS provider is connected. Until then staff copy the message into their own phone.
-- **Search** (`GET /api/search?q=`): estates, plots, subscribers and payment references from one box. Survey staff find land only.
+- **Search** (`GET /api/search?q=`): estates, plots, subscribers, realtors and payment references from one box. Survey staff find land only.
 - **Receipts** are printed from the web app, one for each recorded payment. Their number comes from the payment's id. A cancelled payment has none.
 
 ## Paper survey plans
@@ -179,7 +192,7 @@ SMS is logged rather than sent until an SMS provider (Termii or Africa's Talking
 
 1. **Foundation** (this): API, company setup, roles, auth, Flutter mobile app and ASP.NET Core web app shells, CI
 2. Land records and estate maps: built in the API and the web app
-3. Estate allocation (layouts, plots, reservations, allocation with double-sale guard, payment records, paper plans): built in the API and the web app, with printable letters and receipts, reports and reminders; the mobile app has the estate map, allotting, payments, subscribers, overdue reminders, paper plans and my land. Dividing land into plots, typing in a plan's figures, reports, printing, and cancelling a payment or allocation are on the web only. Refunds and moving land to another subscriber are still to come
+3. Estate allocation (layouts, plots, reservations, allocation with double-sale guard, payment records, paper plans): built in the API and the web app, with printable letters and receipts, reports and reminders; the mobile app has the estate map, allotting, payments, subscribers, realtors, overdue reminders, paper plans and my land. Dividing land into plots, typing in a plan's figures, recording commission payouts, reports, printing, and cancelling a payment or allocation are on the web only. Refunds and moving land to another subscriber are still to come
 4. Applications and configurable workflow. Payments are recorded, not collected online
 5. GPS and RTK survey (phone GPS, GNSS receiver, NTRIP, surveyor sign-off): built on mobile; the survey plan document is still to come
 6. KYC, digital signing, QR verification, pilot

@@ -59,6 +59,10 @@ String methodName(String m) => paymentMethods[m] ?? m;
 
 String landTitle(Land l) => l.isAllotment ? landNames([(l.label, l.isFarm)]) : (l.name.isEmpty ? l.reference : l.name);
 
+/// A percentage, such as 7.5%.
+String percent(double rate) => '${plainRate(rate)}%';
+String plainRate(double rate) => rate == rate.roundToDouble() ? '${rate.round()}' : '$rate';
+
 /// Such as "3 plots".
 String count(int n, String one, [String? many]) => '$n ${n == 1 ? one : many ?? '${one}s'}';
 

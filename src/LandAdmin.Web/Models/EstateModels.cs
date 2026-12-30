@@ -63,13 +63,20 @@ public sealed class AllotForm
     public string? FirstPayment { get; set; }
     public int? Months { get; set; }
     public bool AllotNow { get; set; }
+
+    /// <summary>Empty when the company found the buyer itself.</summary>
+    public Guid? RealtorId { get; set; }
+
+    /// <summary>Percent. Empty for the realtor's usual one.</summary>
+    public string? CommissionRate { get; set; }
     public string? FileNumber { get; set; }
 }
 
 public sealed record AllotModel(
-    AllotForm Form, int Step, string? Error, IReadOnlyList<LandDto> Estates, LandDetailDto Detail, MapData Map, IReadOnlyList<SubscriberDto> Subscribers);
+    AllotForm Form, int Step, string? Error, IReadOnlyList<LandDto> Estates, LandDetailDto Detail, MapData Map, IReadOnlyList<SubscriberDto> Subscribers, IReadOnlyList<RealtorDto> Realtors, CommissionTermsDto Terms);
 
-public sealed record AllocationModel(AllocationDetailDto Detail, WorkspaceDto Workspace, MapData Map, bool Fresh);
+/// <param name="Realtors">Those who can be named for this sale. Empty for people who can't name one.</param>
+public sealed record AllocationModel(AllocationDetailDto Detail, WorkspaceDto Workspace, MapData Map, bool Fresh, IReadOnlyList<RealtorDto> Realtors);
 
 public sealed record SubscribersModel(string? Search, IReadOnlyList<SubscriberDto> List, bool More, SubscriberDetailDto? Open, AllocationDetailDto? Land, MapData? Map);
 

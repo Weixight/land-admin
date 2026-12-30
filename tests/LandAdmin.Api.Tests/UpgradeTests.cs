@@ -1,4 +1,5 @@
 using LandAdmin.Domain.Companies;
+using LandAdmin.Domain.Sales;
 using LandAdmin.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +24,7 @@ public sealed class UpgradeTests(ApiFactory api)
         var company = await db.Companies.SingleAsync();
         Assert.Equal((Estate, "Old Estate", "Old Estate Ltd", Size), (company.Id, company.Name, company.LegalName, company.StandardPlotSizeId));
         Assert.Equal(Size, Assert.Single(company.PlotSizes).Id);
+        Assert.Equal(new CommissionTerms(10, CommissionTiming.AsPaid), company.Commission);
         Assert.Equal((Staff, CompanyRole.EstateManager), await db.CompanyMemberships.Select(m => ValueTuple.Create(m.UserId, m.Role)).SingleAsync());
         Assert.Equal("OLD", (await db.LandUnits.SingleAsync()).Reference);
         Assert.Equal("Old Subscriber", (await db.Subscribers.SingleAsync()).Name);

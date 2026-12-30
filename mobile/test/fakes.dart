@@ -97,7 +97,19 @@ FakeApi estateApi({List<String> roles = const ['EstateManager']}) => FakeApi()
   ..on('GET', '/api/sales/report', (_) => FakeApi.json({'months': [{'month': '2026-11-01', 'payments': 1, 'amount': 5}, {'month': '2026-12-01', 'payments': 2, 'amount': 2900000}]}))
   ..on('GET', '/api/sales/overdue', (_) => FakeApi.json([{'allocation': {...allocation, 'standing': 'Overdue', 'overdue': 400000}, 'daysLate': 33, 'remindedAt': null}]))
   ..on('GET', '/api/survey-records', (_) => FakeApi.json([]))
-  ..on('GET', '/api/subscribers', (_) => FakeApi.json([]));
+  ..on('GET', '/api/subscribers', (_) => FakeApi.json([]))
+  ..on('GET', '/api/realtors', (_) => FakeApi.json([realtor]))
+  ..on('GET', '/api/commissions/terms', (_) => FakeApi.json({'rate': 10, 'timing': 'AsPaid'}))
+  ..on('GET', '/api/realtors/re-1', (_) => FakeApi.json({
+        'realtor': realtor,
+        'sales': [{'allocation': allocation, 'commission': {'rate': 7.5, 'earned': 135000, 'paid': 100000, 'owed': 35000}}],
+        'payouts': [{'id': 'po-1', 'amount': 100000, 'paidOn': '2026-12-01', 'method': 'BankTransfer', 'reference': 'COM-1', 'voidedAt': null}],
+      }));
+
+final realtor = {
+  'id': 're-1', 'name': 'Gbenga Sample', 'phone': '+2348000000021', 'bank': 'Sample Bank', 'accountNumber': '0000000021', 'accountName': null, 'rate': 7.5, 'isActive': true,
+  'sales': 1, 'earned': 135000, 'paid': 100000, 'owed': 35000, 'overpaid': 0,
+};
 
 Map<String, Object?> waiting({int ready = 0}) => {
       'readyToAllot': ready, 'readyNames': [if (ready > 0) 'Ngozi Sample'], 'surveysToSign': 1, 'surveyLands': ['PC-A-002'],

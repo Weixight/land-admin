@@ -54,6 +54,7 @@ class _MoreScreenState extends State<MoreScreen> {
             row(Icons.people_outline, Hue.plum, 'Subscribers', '/more/subscribers'),
             row(Icons.assignment_outlined, Hue.plum, 'Allocations', '/more/allocations'),
             row(Icons.schedule, Hue.red, 'Overdue', '/more/overdue', trailing: _late > 0 ? Pill('$_late', Hue.red) : null),
+            row(Icons.percent, Hue.teal, 'Realtors', '/more/realtors'),
           ]),
         Panel([
           const Text('Company', style: Type.h3),
@@ -69,6 +70,7 @@ class _MoreScreenState extends State<MoreScreen> {
           web(Icons.description_outlined, 'Type in the bearings or coordinates of a plan'),
           web(Icons.receipt_long_outlined, 'Print letters and receipts'),
           web(Icons.bar_chart, 'Read reports and the activity log'),
+          web(Icons.percent, 'Record commission paid to realtors'),
           web(Icons.edit_outlined, 'Cancel a payment or an allocation'),
         ]),
       ]),

@@ -1,0 +1,20 @@
+@model TermsModel
+@{
+    ViewData["Title"] = "Usual commission";
+    ViewData["Nav"] = "realtors";
+}
+<main class="page">
+    <partial name="_Title" model='("percent", "teal", "Usual commission", "What a realtor gets on a new sale, unless they have their own rate or you agree another one.")' />
+    <form asp-action="Terms" asp-route-id="" method="post" class="card pad stack formcard">
+        @if (Model.Error is not null)
+        {
+            <p class="err" role="alert">@Model.Error</p>
+        }
+        <label class="lab" style="max-width: 260px">Percent of the price<input name="Rate" value="@Model.Form.Rate" class="inp" inputmode="decimal" required /></label>
+        <fieldset class="stack-s"><legend class="lab" style="padding-bottom: 6px">When they earn it</legend>
+            <label class="choice"><input type="radio" name="Timing" value="AsPaid" checked="@(Model.Form.Timing != "WhenPaidUp")" /><span><b>As the subscriber pays</b><br />At 10%, a payment of ₦1,000,000 earns the realtor ₦100,000</span></label>
+            <label class="choice"><input type="radio" name="Timing" value="WhenPaidUp" checked="@(Model.Form.Timing == "WhenPaidUp")" /><span><b>When the land is fully paid for</b><br />Nothing is owed before the last payment</span></label></fieldset>
+        <p class="mute">Sales already made keep the terms they were made with.</p>
+        <div class="row"><button type="submit" class="btn">Save</button><a class="ghost" asp-action="Index" asp-route-id="">Leave without saving</a></div>
+    </form>
+</main>
