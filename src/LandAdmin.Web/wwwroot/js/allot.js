@@ -55,6 +55,18 @@
     show('price', naira(price)); show('plan', monthly ? then : 'All at once');
     show('who', who.value ? who.selectedOptions[0].text : field.Name.value.trim());
     $('new').hidden = !!who.value;
+    commission(price);
+  }
+
+  /** The realtor's usual rate is offered as soon as they are chosen, and can be changed for this sale. */
+  function commission(price) {
+    const realtor = field.RealtorId;
+    if (!realtor) return;
+    if (realtor.dataset.was !== undefined && realtor.dataset.was !== realtor.value || (realtor.value && !field.CommissionRate.value && realtor.dataset.was === undefined)) field.CommissionRate.value = realtor.selectedOptions[0].dataset.rate ?? '';
+    realtor.dataset.was = realtor.value;
+    $('cut').hidden = $('through').hidden = !realtor.value;
+    const rate = number(field.CommissionRate.value) ?? number(realtor.selectedOptions[0].dataset.rate) ?? 0;
+    show('realtor', realtor.value ? `${realtor.selectedOptions[0].text.split(',')[0]}, ${rate}%, up to ${naira(Math.round(price * rate) / 100)}` : '');
   }
 
   /** Why a step can't be left yet. */
@@ -66,6 +78,8 @@
     if (n !== 3) return '';
     const price = number(field.Price.value), first = number(field.FirstPayment.value);
     if (!(price > 0)) return 'Enter the agreed price.';
+    const rate = field.RealtorId?.value ? number(field.CommissionRate.value) ?? 0 : 0;
+    if (rate < 0 || rate > 100) return 'Enter the commission as a percentage from 0 to 100.';
     if (field.Pay.value !== 'Monthly') return '';
     if (first === null || first < 0) return 'Enter the first payment. It can be zero.';
     if (first >= price) return 'The first payment must be less than the agreed price.';

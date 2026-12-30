@@ -28,11 +28,15 @@ class AllotScreen extends StatefulWidget {
 class _AllotScreenState extends State<AllotScreen> {
   final _name = TextEditingController(), _phone = TextEditingController(), _kin = TextEditingController(), _kinPhone = TextEditingController();
   final _price = TextEditingController(), _first = TextEditingController(), _months = TextEditingController();
+  final _rate = TextEditingController();
   final _quantity = TextEditingController(), _usedFor = TextEditingController();
   Land? _land;
   EstateMap? _map;
   List<Subscriber> _people = const [];
   String? _personId;
+  List<Realtor> _realtors = const [];
+  double _usual = 0;
+  String? _realtorId;
   AreaUnit _unit = AreaUnit.acre;
   CutPreview? _cut;
   Timer? _wait;
@@ -51,7 +55,7 @@ class _AllotScreenState extends State<AllotScreen> {
   @override
   void dispose() {
     _wait?.cancel();
-    for (final c in [_name, _phone, _kin, _kinPhone, _price, _first, _months, _quantity, _usedFor]) {
+    for (final c in [_name, _phone, _kin, _kinPhone, _price, _first, _months, _rate, _quantity, _usedFor]) {
       c.dispose();
     }
     super.dispose();
@@ -63,11 +67,15 @@ class _AllotScreenState extends State<AllotScreen> {
       final land = LandDetail.fromJson(await api.landDetailJson(widget.landId)).land;
       final map = land.isAllotment ? null : EstateMap.fromJson(await api.mapJson(widget.landId));
       final people = await api.subscribers(take: 200);
+      final realtors = (await api.realtors(take: 200)).where((r) => r.isActive).toList();
+      final usual = realtors.isEmpty ? 0.0 : await api.usualCommission();
       if (mounted) {
         setState(() {
           _land = land;
           _map = map;
           _people = people;
+          _realtors = realtors;
+          _usual = usual;
           _error = null;
         });
       }
@@ -96,6 +104,8 @@ class _AllotScreenState extends State<AllotScreen> {
     });
   }
 
+  double? get _commission => readMoney(_rate.text.replaceAll('%', ''));
+
   String? _problem(bool cutting) {
     if (cutting && _size == null && _madePiece == null) return 'Enter how much land this subscriber takes.';
     if (_personId == null && _name.text.trim().isEmpty) return 'Enter the subscriber\'s name.';
@@ -103,6 +113,7 @@ class _AllotScreenState extends State<AllotScreen> {
     if ((readMoney(_price.text) ?? 0) <= 0) return 'Enter the agreed price.';
     if (_monthly && (int.tryParse(_months.text.trim()) ?? 0) <= 0) return 'Enter how many monthly payments there will be.';
     if (_monthly && readMoney(_first.text) == null) return 'Enter the first payment. It can be zero.';
+    if (_realtorId != null && (_commission == null || _commission! > 100)) return 'Enter the commission as a percentage from 0 to 100.';
     return null;
   }
 
@@ -121,7 +132,8 @@ class _AllotScreenState extends State<AllotScreen> {
           (_madePerson ??= (await api.addSubscriber(name: _name.text.trim(), phone: _phone.text.trim(), isCompany: _company, kinName: clean(_kin), kinPhone: clean(_kinPhone))).id);
       final piece = cutting ? (_madePiece ??= (await api.cut(land.id, _size!, _unit, clean(_usedFor))).id) : land.id;
       _madeAllocation ??= (await api.allocate(
-              subscriberId: person, landId: piece, price: readMoney(_price.text)!, months: _monthly ? int.parse(_months.text.trim()) : 0, firstPayment: _monthly ? readMoney(_first.text) : null))
+              subscriberId: person, landId: piece, price: readMoney(_price.text)!, months: _monthly ? int.parse(_months.text.trim()) : 0, firstPayment: _monthly ? readMoney(_first.text) : null,
+              realtorId: _realtorId, commissionRate: _commission))
           .id;
       if (_now) await api.confirmAllocation(_madeAllocation!, despiteBalance: true);
       if (!mounted) return;
@@ -182,6 +194,16 @@ class _AllotScreenState extends State<AllotScreen> {
           Pair(Field('First payment (₦)', _first, key: const Key('first'), keyboard: Field.decimal, onChanged: (_) => setState(() {})),
               Field('Months after that', _months, key: const Key('months'), keyboard: TextInputType.number, onChanged: (_) => setState(() {}))),
           if (months > 0 && price > first) Text('${naira(first)} first, then about ${naira(((price - first) / months).roundToDouble())} each month for $months months.', style: Type.bold),
+        ],
+        if (_realtors.isNotEmpty)
+          Pick<String?>('Realtor who brought the buyer', value: _realtorId, options: {null: 'None, we sold it ourselves', for (final r in _realtors) r.id: '${r.name}, ${r.phone}'}, onChanged: (id) => setState(() {
+                _realtorId = id;
+                // Their usual rate, to change if another was agreed for this sale.
+                if (id != null) _rate.text = plainRate(_realtors.firstWhere((r) => r.id == id).rate ?? _usual);
+              })),
+        if (_realtorId != null) ...[
+          Field('Commission (%)', _rate, key: const Key('commission'), hint: 'of the agreed price', keyboard: Field.decimal, onChanged: (_) => setState(() {})),
+          if (price > 0 && _commission != null) Text('Up to ${naira((price * _commission!).round() / 100)} when the land is fully paid for.', style: Type.bold),
         ],
         Labelled('Give it to them now?',
             child: Choices(value: _now, options: const {false: 'Reserve it until it is paid for', true: 'Allot it now'}, onChanged: (v) => setState(() => _now = v))),

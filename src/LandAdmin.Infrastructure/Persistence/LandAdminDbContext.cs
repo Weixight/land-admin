@@ -28,6 +28,8 @@ public sealed class LandAdminDbContext(DbContextOptions<LandAdminDbContext> opti
     public DbSet<Subscriber> Subscribers => Set<Subscriber>();
     public DbSet<Allocation> Allocations => Set<Allocation>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Realtor> Realtors => Set<Realtor>();
+    public DbSet<CommissionPayout> CommissionPayouts => Set<CommissionPayout>();
 
     Task<int> IApplicationDbContext.SaveChangesAsync(CancellationToken ct) => SaveChangesAsync(ct);
 

@@ -169,16 +169,30 @@ class ApiClient {
   }
 
   /// Reserves land. With [months], the rest of the price is paid monthly after [firstPayment].
-  Future<Allocation> allocate({required String subscriberId, required String landId, required double price, int months = 0, double? firstPayment}) async =>
+  /// [realtorId] is who brought the buyer. Without [commissionRate] they get their own rate, or the company's.
+  Future<Allocation> allocate(
+          {required String subscriberId, required String landId, required double price, int months = 0, double? firstPayment, String? realtorId, double? commissionRate}) async =>
       Allocation.fromJson(await _call('POST', 'allocations', {
         'subscriberId': subscriberId,
         'parcels': [{'landId': landId, 'price': price}],
         'months': months,
         'firstPayment': months == 0 ? null : firstPayment,
+        'realtorId': ?realtorId,
+        if (realtorId != null) 'commissionRate': commissionRate,
       }) as Map<String, dynamic>);
 
   /// Allots reserved land. [despiteBalance] is staff saying yes to land that isn't fully paid for.
   Future<void> confirmAllocation(String id, {required bool despiteBalance}) => _call('POST', 'allocations/$id/allot', {'despiteBalance': despiteBalance});
+
+  // Realtors
+  Future<List<Realtor>> realtors({String search = '', int take = 50}) async =>
+      _all(await _call('GET', 'realtors?take=$take&search=${Uri.encodeQueryComponent(search)}'), Realtor.fromJson);
+  Future<RealtorDetail> realtor(String id) async => RealtorDetail.fromJson(await _call('GET', 'realtors/$id') as Map<String, dynamic>);
+  Future<Realtor> addRealtor({required String name, required String phone, String? bank, String? accountNumber, String? accountName}) async =>
+      Realtor.fromJson(await _call('POST', 'realtors', {'name': name, 'phone': phone, 'bank': bank, 'accountNumber': accountNumber, 'accountName': accountName}) as Map<String, dynamic>);
+
+  /// The commission a realtor gets when they have no rate of their own, in percent.
+  Future<double> usualCommission() async => ((await _call('GET', 'commissions/terms') as Map)['rate'] as num).toDouble();
 
   Future<List<Payment>> payments({String search = '', int take = 50}) async =>
       _all(await _call('GET', 'payments?take=$take&search=${Uri.encodeQueryComponent(search)}'), Payment.fromJson);

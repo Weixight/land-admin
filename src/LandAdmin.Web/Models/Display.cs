@@ -138,6 +138,11 @@ public static class Display
 
     /// <summary>How much of the price is paid, from 0 to 100.</summary>
     public static int Percent(AllocationDto a) => a.Price <= 0 ? 100 : (int)Math.Clamp(Math.Floor(a.Paid / a.Price * 100), 0, 100);
+    public static string Rate(decimal percent) => percent.ToString("0.##", Text) + "%";
+    public static string Earned(string timing) => timing == "WhenPaidUp" ? "earned when the land is fully paid for" : "earned as the subscriber pays";
+
+    /// <summary>Reads a percentage someone typed, with or without the sign.</summary>
+    public static decimal? ReadRate(string? text) => ReadMoney(text?.Replace("%", ""));
     public static string Width(double percent) => FormattableString.Invariant($"width: {Math.Clamp(percent, 0, 100):0.#}%");
 
     public static (string Tone, string Text) Pill(AllocationDto a) => a.Status switch
@@ -163,7 +168,7 @@ public static class Display
     /// <summary>The picture and colour for an entry in the activity log.</summary>
     public static (string Icon, string Tone) Look(AuditEntryDto e) => e.Action.Split('.')[0] switch
     {
-        "payment" => ("money", "gold"), "allocation" => ("allot", "plum"), "subscriber" => ("people", "plum"), "survey" => ("survey", "teal"), "plan" => ("plan", "teal"),
+        "payment" => ("money", "gold"), "realtor" or "commission" => ("percent", "teal"), "allocation" => ("allot", "plum"), "subscriber" => ("people", "plum"), "survey" => ("survey", "teal"), "plan" => ("plan", "teal"),
         "land" => ("map", "land"), "settings" => ("size", "land"), "company" => ("build", "slate"), "reminder" => ("send", "red"), _ => ("team", "slate"),
     };
 
@@ -213,6 +218,14 @@ public static class Display
         "allocation.cancelled" => $"cancelled the allocation of {e.Remarks}",
         "payment.recorded" => $"recorded a payment of {e.Remarks}",
         "payment.voided" => $"cancelled a payment of {e.Remarks}",
+        "realtor.added" => $"added the realtor {e.Remarks}",
+        "realtor.changed" => $"changed the realtor {e.Remarks}",
+        "commission.terms_changed" => $"changed the usual commission to {e.Remarks}",
+        "commission.realtor_named" => $"named the realtor for a sale: {e.Remarks}",
+        "commission.realtor_removed" => $"removed the realtor {e.Remarks} from a sale",
+        "commission.rate_changed" => $"changed the commission on a sale: {e.Remarks}",
+        "commission.paid" => $"recorded commission of {e.Remarks}",
+        "commission.payout_voided" => $"cancelled a commission payout of {e.Remarks}",
         "reminder.sent" => $"sent a payment reminder. {e.Remarks}".TrimEnd(),
         _ => e.Action.Replace('.', ' ').Replace('_', ' '),
     };

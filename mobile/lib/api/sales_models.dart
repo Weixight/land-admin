@@ -201,3 +201,67 @@ class Reminder {
   final bool canSend;
   final DateTime? remindedAt;
 }
+
+/// Someone who brings buyers, with what they earned over all their sales.
+class Realtor {
+  Realtor.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        phone = j['phone'] as String,
+        bank = j['bank'] as String?,
+        accountNumber = j['accountNumber'] as String?,
+        accountName = j['accountName'] as String?,
+        rate = (j['rate'] as num?)?.toDouble(),
+        isActive = j['isActive'] as bool,
+        sales = j['sales'] as int,
+        earned = _money(j['earned']),
+        paid = _money(j['paid']),
+        owed = _money(j['owed']),
+        overpaid = _money(j['overpaid']);
+
+  final String id, name, phone;
+  final String? bank, accountNumber, accountName;
+
+  /// Percent. Null for the company's usual rate.
+  final double? rate;
+  final bool isActive;
+  final int sales;
+  final double earned, paid, owed, overpaid;
+}
+
+/// The commission on one sale.
+class SaleCommission {
+  SaleCommission.fromJson(Map<String, dynamic> j)
+      : rate = _money(j['rate']),
+        earned = _money(j['earned']),
+        paid = _money(j['paid']),
+        owed = _money(j['owed']);
+  final double rate, earned, paid, owed;
+}
+
+/// Commission the company has paid a realtor.
+class Payout {
+  Payout.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        amount = _money(j['amount']),
+        paidOn = DateTime.parse(j['paidOn'] as String),
+        method = j['method'] as String,
+        reference = j['reference'] as String?,
+        isCancelled = j['voidedAt'] != null;
+  final String id;
+  final double amount;
+  final DateTime paidOn;
+  final String method;
+  final String? reference;
+  final bool isCancelled;
+}
+
+class RealtorDetail {
+  RealtorDetail.fromJson(Map<String, dynamic> j)
+      : realtor = Realtor.fromJson(j['realtor'] as Map<String, dynamic>),
+        sales = _list(j['sales'], (s) => (Allocation.fromJson(s['allocation'] as Map<String, dynamic>), SaleCommission.fromJson(s['commission'] as Map<String, dynamic>))),
+        payouts = _list(j['payouts'], Payout.fromJson);
+  final Realtor realtor;
+  final List<(Allocation, SaleCommission)> sales;
+  final List<Payout> payouts;
+}

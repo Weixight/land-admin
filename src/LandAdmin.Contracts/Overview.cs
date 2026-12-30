@@ -41,6 +41,6 @@ public sealed record WorkWaitingDto(
 public sealed record PlanToFinishDto(Guid PlanId, Guid LandId, string LandName);
 
 /// <summary>One thing found by the search box.</summary>
-/// <param name="Kind">Estate, Land, Subscriber or Payment.</param>
+/// <param name="Kind">Estate, Land, Subscriber, Realtor or Payment.</param>
 /// <param name="ParentId">For a piece of land, the whole land it is in.</param>
 public sealed record SearchHitDto(string Kind, Guid Id, Guid? ParentId, string Title, string Detail, string Note);

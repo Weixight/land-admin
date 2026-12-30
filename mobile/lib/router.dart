@@ -11,6 +11,7 @@ import 'screens/my_land_screen.dart';
 import 'screens/sales/allocations_screen.dart';
 import 'screens/sales/overdue_screen.dart';
 import 'screens/sales/payments_screen.dart';
+import 'screens/sales/realtors_screen.dart';
 import 'screens/sales/record_payment_screen.dart';
 import 'screens/sales/subscribers_screen.dart';
 import 'screens/shell.dart';
@@ -58,6 +59,7 @@ GoRouter buildRouter(Session session) => GoRouter(
                 GoRoute(path: 'subscribers', builder: (_, _) => const SubscribersScreen()),
                 GoRoute(path: 'allocations', builder: (_, s) => AllocationsScreen(key: ValueKey(s.uri.query), status: s.uri.queryParameters['status'])),
                 GoRoute(path: 'overdue', builder: (_, _) => const OverdueScreen()),
+                GoRoute(path: 'realtors', builder: (_, _) => const RealtorsScreen()),
                 GoRoute(path: 'team', builder: (_, _) => const TeamScreen()),
                 GoRoute(path: 'account', builder: (_, _) => const AccountScreen()),
               ]),
@@ -73,6 +75,7 @@ GoRouter buildRouter(Session session) => GoRouter(
         GoRoute(path: '/plans/new', builder: (_, s) => NewPlanScreen(landId: s.uri.queryParameters['land'])),
         GoRoute(path: '/plans/:id', builder: (_, s) => PlanScreen(planId: s.pathParameters['id']!)),
         GoRoute(path: '/record-payment', builder: (_, s) => RecordPaymentScreen(allocationId: s.uri.queryParameters['allocation'])),
+        GoRoute(path: '/realtors/:id', builder: (_, s) => RealtorScreen(realtorId: s.pathParameters['id']!)),
         GoRoute(path: '/subscribers/:id', builder: (_, s) => SubscriberScreen(subscriberId: s.pathParameters['id']!)),
       ],
     );

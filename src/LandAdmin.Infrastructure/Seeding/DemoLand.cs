@@ -59,8 +59,15 @@ internal static class DemoLand
         court.Land.AdoptPlan(court.Plan);
         farms.Land.AdoptPlan(farms.Plan);
 
+        var realtors = new[]
+        {
+            new Realtor(new RealtorDetails("Gbenga Sample", "+2348000000021", null, "Sample Bank", "0000000021", "GBENGA SAMPLE", null, true)),
+            new Realtor(new RealtorDetails("Halima Sample", "+2348000000022", null, "Sample Bank", "0000000022", "HALIMA SAMPLE", 5, true)),
+        };
+        db.Realtors.AddRange(realtors);
+
         var receipt = 0;
-        void Sell(Subscriber who, decimal price, int monthsAgo, decimal first, int months, int monthsPaid, bool allot, params LandUnit[] land)
+        Allocation Sell(Subscriber who, decimal price, int monthsAgo, decimal first, int months, int monthsPaid, bool allot, params LandUnit[] land)
         {
             var agreed = today.AddMonths(-monthsAgo).AddDays(-3);
             var allocation = new Allocation(who.Id, null, agreed, land.Select(l => (l, price)), months == 0 ? null : first, months);
@@ -70,14 +77,21 @@ internal static class DemoLand
             Pay(months == 0 ? allocation.Price : first, agreed, PaymentMethod.BankTransfer);
             for (var k = 1; k <= monthsPaid; k++) Pay(allocation.Schedule.MonthlyPayment, agreed.AddMonths(k), k % 2 == 0 ? PaymentMethod.BankTransfer : PaymentMethod.BankDeposit);
             if (allot) allocation.Allot(staffId, null, DateTimeOffset.UtcNow);
+            return allocation;
         }
         Sell(people[0], 3_000_000, 5, 0, 0, 0, true, plots[0], plots[1]);
-        Sell(people[1], 3_000_000, 4, 1_000_000, 10, 4, false, plots[4]);
-        Sell(people[2], 3_200_000, 6, 800_000, 12, 3, false, plots[8]);
+        var bello = Sell(people[1], 3_000_000, 4, 1_000_000, 10, 4, false, plots[4]);
+        var chika = Sell(people[2], 3_200_000, 6, 800_000, 12, 3, false, plots[8]);
         Sell(people[3], 3_000_000, 2, 600_000, 6, 2, false, plots[13], plots[14]);
-        Sell(people[4], 3_000_000, 8, 0, 0, 0, true, plots[20]);
+        var efe = Sell(people[4], 3_000_000, 8, 0, 0, 0, true, plots[20]);
         Sell(people[0], 60_000_000, 7, 20_000_000, 10, 5, false, cassava);
         Sell(people[5], 150_000_000, 3, 50_000_000, 20, 3, false, palm);
+
+        bello.SoldThrough(realtors[0], new CommissionTerms(10, CommissionTiming.AsPaid));
+        efe.SoldThrough(realtors[0], new CommissionTerms(10, CommissionTiming.AsPaid));
+        chika.SoldThrough(realtors[1], new CommissionTerms(5, CommissionTiming.AsPaid));
+        db.CommissionPayouts.Add(new CommissionPayout(Guid.CreateVersion7(), realtors[0].Id, staffId, [(efe.Id, 300_000), (bello.Id, 100_000)], today.AddMonths(-3),
+            PaymentMethod.BankTransfer, "SAMPLE-C001", "Sample Bank 0000000000", null));
         await db.SaveChangesAsync(ct);
     }
 

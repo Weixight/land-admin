@@ -1,0 +1,29 @@
+@model EditRealtorModel
+@{
+    var f = Model.Form;
+    var title = f.Id is null ? "Add a realtor" : "Change details";
+    ViewData["Title"] = title;
+    ViewData["Nav"] = "realtors";
+}
+<main class="page">
+    <partial name="_Title" model='("percent", "teal", title, "Someone who brings buyers to the company. Only the name and phone are needed.")' />
+    <form asp-action="Save" asp-route-id="" method="post" class="card pad stack formcard">
+        @if (Model.Error is not null)
+        {
+            <p class="err" role="alert">@Model.Error</p>
+        }
+        <input type="hidden" name="Id" value="@f.Id" />
+        <div class="grid2"><label class="lab">Full name or agency<input name="Name" value="@f.Name" class="inp" maxlength="200" required /></label><label class="lab">Phone<input name="Phone" value="@f.Phone" class="inp" inputmode="tel" required /></label></div>
+        <div class="grid2"><label class="lab">Email<input name="Email" value="@f.Email" type="email" class="inp" /></label>
+        <label class="lab"><span>Their commission (%) <span class="hint">empty for the usual @Display.Rate(Model.Terms.Rate)</span></span><input name="Rate" value="@f.Rate" class="inp" inputmode="decimal" /></label></div>
+        <h2>Where to pay them</h2>
+        <div class="grid2"><label class="lab">Bank<input name="Bank" value="@f.Bank" class="inp" maxlength="120" /></label><label class="lab">Account number<input name="AccountNumber" value="@f.AccountNumber" class="inp" inputmode="numeric" maxlength="30" /></label></div>
+        <label class="lab">Account name<input name="AccountName" value="@f.AccountName" class="inp" maxlength="200" /></label>
+        @if (f.Id is not null)
+        {
+            <label class="check"><input type="checkbox" name="Stopped" value="true" checked="@f.Stopped" /><span>No longer works with us. They can't be given new sales, but keep what they are owed.</span></label>
+            <p class="mute sm">A new rate applies to new sales. To change one already made, open its allocation.</p>
+        }
+        <div class="row"><button type="submit" class="btn">Save</button><a class="ghost" asp-action="Index" asp-route-id="@f.Id">Leave without saving</a></div>
+    </form>
+</main>

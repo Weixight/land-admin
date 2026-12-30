@@ -19,6 +19,8 @@
         ("money", "gold", "Payments", [("Record a payment with its reference", To("New", "Payments"), sell), ("Record someone paying for a subscriber", To("New", "Payments"), sell), ("Attach proof of payment", To("New", "Payments"), sell),
             ("Search payments by method or date", To("Index", "Payments"), sees), ("Print a receipt", To("Index", "Payments"), sees), ("Cancel a wrong payment, with a reason", To("Index", "Payments"), session.CanVoid()),
             ("See everyone who is overdue", To("Overdue", "Allocations"), sees), ("Send a payment reminder", To("Overdue", "Allocations"), sell)]),
+        ("percent", "teal", "Realtors and commission", [("See what each realtor is owed", To("Index", "Realtors"), sees), ("Add a realtor", To("New", "Realtors"), sell), ("Name the realtor when you allot land", To("Allot", "Allocations"), sell),
+            ("Record commission you have paid", To("Index", "Realtors"), sell), ("Cancel a wrong payout, with a reason", To("Index", "Realtors"), session.CanVoid()), ("Set the usual commission", To("Terms", "Realtors"), admin)]),
         ("build", "slate", "Company", [("Reports", To("Index", "Reports"), sees), ("Give and remove roles", To("Index", "Team"), admin), ("See what each role can do", To("Index", "Team"), admin), ("Read the activity log", To("Index", "Activity"), session.CanVoid()),
             ("Search everything from one box", To("Search", "Home"), true), ("Change the company's name", To("Index", "Company"), admin), ("Confirm your phone number", To("Index", "Account"), true)]),
     };

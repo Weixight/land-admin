@@ -1,0 +1,44 @@
+@model PayoutModel
+@{
+    var (f, r) = (Model.Form, Model.Detail.Realtor);
+    ViewData["Title"] = "Record a payout";
+    ViewData["Nav"] = "realtors";
+    var typed = f.Parts.ToDictionary(p => p.Sale, p => p.Amount);
+    var i = 0;
+}
+<main class="page">
+    <partial name="_Title" model='("percent", "teal", "Record a payout", $"Commission already paid to {r.Name}. No money is sent from here.")' />
+    <form asp-action="Pay" asp-route-id="@r.Id" method="post" class="beside" id="payout">
+        <input type="hidden" name="Id" value="@f.Id" />
+        <div class="card pad stack wide" style="gap: 24px">
+            <section class="stack"><h2>What it was for</h2>
+            <div class="tablewrap"><table class="fold" style="min-width: 520px"><thead><tr><th>Sale</th><th class="r">Owed</th><th>Paid now (₦)</th></tr></thead><tbody>
+            @foreach (var s in Model.Detail.Sales.Where(s => s.Allocation.Status != "Cancelled").OrderByDescending(s => s.Commission.Owed))
+            {
+                var a = s.Allocation;
+                <tr><td><b>@a.SubscriberName</b><br /><span class="mute">@Display.Parcels(a), @Display.EstateOf(a)</span></td><td class="r nowrap" data-label="Owed">@Display.Naira(s.Commission.Owed)</td>
+                <td><input type="hidden" name="Parts[@i].Sale" value="@a.Id" /><input name="Parts[@i].Amount" value="@typed.GetValueOrDefault(a.Id)" class="inp" inputmode="decimal" data-money aria-label="Paid for @a.SubscriberName, @Display.Parcels(a)" /></td></tr>
+                i++;
+            }
+            </tbody></table></div></section>
+            <section class="stack"><h2>How it was paid</h2><div class="grid2">
+                <label class="lab">Method<select name="Method" class="inp">@foreach (var (v, t) in Display.Methods) { <option value="@v" selected="@(v == f.Method)">@t</option> }</select></label>
+                <label class="lab">Date paid<input name="PaidOn" type="date" value="@f.PaidOn?.ToString("yyyy-MM-dd")" max="@Display.Today.ToString("yyyy-MM-dd")" class="inp" required /></label>
+                <label class="lab"><span>Reference <span class="hint">not needed for cash</span></span><input name="Reference" value="@f.Reference" class="inp" maxlength="100" /></label>
+                <label class="lab"><span>Paid from <span class="hint">your account</span></span><input name="PaidFrom" value="@f.PaidFrom" class="inp" maxlength="200" /></label></div>
+                <label class="lab"><span>Note <span class="hint">optional, such as tax you deducted</span></span><input name="Note" value="@f.Note" class="inp" maxlength="1000" /></label></section>
+            @if (Model.Error is not null)
+            {
+                <div class="stack-s"><p class="err" role="alert">@Model.Error</p>
+                    <label class="check"><input type="checkbox" name="AllowRepeatedReference" value="true" checked="@f.AllowRepeatedReference" /><span>This reference covers more than one payout</span></label>
+                    <label class="check"><input type="checkbox" name="AllowMoreThanOwed" value="true" checked="@f.AllowMoreThanOwed" /><span>It is an advance, more than is owed now</span></label></div>
+            }
+            <div class="row"><button type="submit" class="btn">Save payout</button><a class="ghost" asp-action="Index" asp-route-id="@r.Id">Leave without saving</a></div>
+        </div>
+        <aside class="card pad narrow"><h2>@r.Name</h2><div style="margin-top: 12px"><div class="kv"><span>Bank</span><b>@(r.Bank ?? "Not given")</b></div><div class="kv"><span>Account number</span><b>@(r.AccountNumber ?? "Not given")</b></div><div class="kv"><span>Account name</span><b>@(r.AccountName ?? "Not given")</b></div><div class="kv"><span>Owed in all</span><b>@Display.Naira(r.Owed)</b></div></div>
+            <div class="box leaf" style="margin-top: 14px">This payout<div class="big" id="total" role="status"></div></div></aside>
+    </form>
+</main>
+@section Scripts {
+<script src="~/js/payout.js" asp-append-version="true"></script>
+}

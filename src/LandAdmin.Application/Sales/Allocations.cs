@@ -62,6 +62,14 @@ public sealed class Allocations(
         if (req.Months is < 0 or > PaymentSchedule.MaxMonths) return Error.Validation("months", $"Choose 0 to {PaymentSchedule.MaxMonths} monthly payments.");
         if (req.Months > 0 && (req.FirstPayment is not { } first || !Money.IsValid(first) || first >= req.Parcels.Sum(p => p.Price)))
             return Error.Validation("firstPayment", "Give a first payment that is less than the total price.");
+        Realtor? realtor = null;
+        CommissionTerms? terms = null;
+        if (req.RealtorId is { } realtorId)
+        {
+            var agreed = await Commissions.AgreeAsync(db, realtorId, req.CommissionRate, ct);
+            if (agreed.Error is { } refused) return refused;
+            (realtor, terms) = agreed.Value;
+        }
         var file = req.FileNumber.Clean();
         if (file?.Length > 60) return Error.Validation("fileNumber", "The file number can be up to 60 characters.");
         if (file is not null && await db.Allocations.AnyAsync(a => a.FileNumber == file, ct)) return Error.Conflict($"File number {file} is already on another allocation.");
@@ -75,13 +83,14 @@ public sealed class Allocations(
         {
             allocation = new Allocation(subscriber.Id, file, req.AgreedOn ?? clock.Today(), req.Parcels.Select(p => (lands[p.LandId], p.Price)),
                 req.FirstPayment, req.Months);
+            if (realtor is not null) allocation.SoldThrough(realtor, terms!);
         }
         catch (InvalidOperationException e)
         {
             return Error.Conflict(e.Message);
         }
         db.Allocations.Add(allocation);
-        audit.Record("allocation.reserved", "Allocation", allocation.Id.ToString(), $"{Names(lands.Values)} for {subscriber.Name} at {Money.Naira(allocation.Price)}");
+        audit.Record("allocation.reserved", "Allocation", allocation.Id.ToString(), $"{Names(lands.Values)} for {subscriber.Name} at {Money.Naira(allocation.Price)}{(realtor is null ? "" : $", through {realtor.Name} at {terms!.Rate:0.##}%")}");
         return await SaveAsync(allocation.Id, ct);
     }
 

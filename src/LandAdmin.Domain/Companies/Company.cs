@@ -1,5 +1,6 @@
 using LandAdmin.Domain.Common;
 using LandAdmin.Domain.Land;
+using LandAdmin.Domain.Sales;
 
 namespace LandAdmin.Domain.Companies;
 
@@ -37,6 +38,17 @@ public sealed class Company : Entity
     }
 
     public const int MaxName = 200;
+
+    /// <summary>What a realtor gets unless something else is agreed. Sales already made keep their own terms.</summary>
+    public CommissionTerms Commission => new(CommissionRate, CommissionTiming);
+    public decimal CommissionRate { get; private set; } = 10;
+    public CommissionTiming CommissionTiming { get; private set; } = CommissionTiming.AsPaid;
+
+    public void ChangeCommission(CommissionTerms terms)
+    {
+        CommissionTerms.RequireRate(terms.Rate);
+        (CommissionRate, CommissionTiming) = (terms.Rate, terms.Timing);
+    }
 
     /// <summary>The plot sizes allotted here, managed by its administrator. There is always at least one.</summary>
     public IReadOnlyList<PlotSize> PlotSizes => _plotSizes;

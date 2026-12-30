@@ -33,6 +33,8 @@ public static class DependencyInjection
         services.AddScoped<Subscribers>();
         services.AddScoped<Allocations>();
         services.AddScoped<Payments>();
+        services.AddScoped<Realtors>();
+        services.AddScoped<Commissions>();
         services.AddScoped<MyLand>();
         services.AddScoped<Overview>();
         return services;
