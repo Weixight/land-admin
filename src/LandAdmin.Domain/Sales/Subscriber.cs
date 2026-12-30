@@ -10,17 +10,15 @@ public sealed record SubscriberDetails(
     string? NextOfKinName, string? NextOfKinPhone, string? FileNumber);
 
 /// <summary>A person or organisation that buys land from an estate. They don't need an account in the app.</summary>
-public sealed class Subscriber : Entity, ITenantOwned
+public sealed class Subscriber : Entity
 {
     private Subscriber() { }
 
-    public Subscriber(Guid tenantId, SubscriberDetails details)
+    public Subscriber(SubscriberDetails details)
     {
-        TenantId = tenantId;
         Change(details);
     }
 
-    public Guid TenantId { get; private set; }
     public SubscriberKind Kind { get; private set; }
     public string Name { get; private set; } = "";
     public string Phone { get; private set; } = "";

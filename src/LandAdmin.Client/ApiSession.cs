@@ -2,7 +2,7 @@ using LandAdmin.Contracts;
 
 namespace LandAdmin.Client;
 
-/// <summary>Who is signed in and which tenant they are working in. One per signed-in person (per circuit in the portal, per app on a phone).</summary>
+/// <summary>Who is signed in, and the company with their roles in it if they work there. One per signed-in person (per circuit in the portal, per app on a phone).</summary>
 public sealed class ApiSession
 {
     public AuthResponse? Auth { get; private set; }
@@ -15,7 +15,6 @@ public sealed class ApiSession
     /// off and refreshes before each request instead, so the new tokens can be written to its cookie.
     /// </summary>
     public bool AutoRefresh { get; set; } = true;
-    public string? TenantSlug => Workspace?.Tenant.Slug;
 
     public event Action? Changed;
 

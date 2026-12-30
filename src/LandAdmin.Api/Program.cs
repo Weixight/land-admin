@@ -1,8 +1,9 @@
 using System.Threading.RateLimiting;
 using LandAdmin.Api.Endpoints;
-using LandAdmin.Api.Tenancy;
+using LandAdmin.Api.Access;
 using LandAdmin.Application;
 using LandAdmin.Application.Common.Interfaces;
+using LandAdmin.Application.Companies;
 using LandAdmin.Infrastructure;
 using LandAdmin.Infrastructure.Seeding;
 
@@ -13,6 +14,7 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddScoped<CurrentUser>();
 builder.Services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<CurrentUser>());
+builder.Services.AddSingleton(new SetupOptions(CodeRequired: !builder.Environment.IsDevelopment(), builder.Configuration["Setup:Code"]));
 builder.Services.AddAuthorization();
 
 builder.Services.AddRateLimiter(o =>
@@ -49,13 +51,13 @@ if (app.Environment.IsDevelopment()) app.MapOpenApi();
 
 app.UseCors();
 app.UseAuthentication();
-app.UseMiddleware<TenantResolutionMiddleware>();
+app.UseMiddleware<CurrentUserMiddleware>();
 app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 app.MapAuthEndpoints();
-app.MapTenantEndpoints();
+app.MapCompanyEndpoints();
 app.MapLandEndpoints();
 app.MapFileEndpoints();
 app.MapSalesEndpoints();

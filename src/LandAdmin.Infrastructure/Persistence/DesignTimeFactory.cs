@@ -1,4 +1,3 @@
-using LandAdmin.Application.Common.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
@@ -12,6 +11,6 @@ internal sealed class DesignTimeFactory : IDesignTimeDbContextFactory<LandAdminD
         var options = new DbContextOptionsBuilder<LandAdminDbContext>()
             .UseSqlServer("Server=localhost,1433;Database=LandAdmin;User Id=sa;Password=LandAdmin_Dev1!;TrustServerCertificate=True", o => o.UseNetTopologySuite())
             .Options;
-        return new LandAdminDbContext(options, new TenantContext());
+        return new LandAdminDbContext(options);
     }
 }

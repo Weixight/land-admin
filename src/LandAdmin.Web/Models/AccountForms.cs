@@ -14,7 +14,7 @@ public sealed class LoginForm
     public string? ReturnUrl { get; set; }
 }
 
-public sealed class RegisterForm
+public class RegisterForm
 {
     [Required(ErrorMessage = "Enter your full name."), Display(Name = "Full name"), MinLength(3, ErrorMessage = "Enter your full name.")]
     public string FullName { get; set; } = "";
@@ -28,6 +28,27 @@ public sealed class RegisterForm
     [Required(ErrorMessage = "Choose a password."), DataType(DataType.Password),
      MinLength(8, ErrorMessage = "Use at least 8 characters, with a capital letter, a small letter and a number.")]
     public string Password { get; set; } = "";
+}
+
+/// <summary>The first page of a new installation: the company, and the account of the person who will run it.</summary>
+public sealed class SetupForm : RegisterForm
+{
+    [Required(ErrorMessage = "Enter the company's name."), MaxLength(200)]
+    public string CompanyName { get; set; } = "";
+
+    [MaxLength(200)]
+    public string? LegalName { get; set; }
+
+    public string? Code { get; set; }
+}
+
+public sealed class CompanyForm
+{
+    [Required(ErrorMessage = "Enter the company's name."), MaxLength(200)]
+    public string Name { get; set; } = "";
+
+    [MaxLength(200)]
+    public string? LegalName { get; set; }
 }
 
 public sealed class VerifyPhoneForm

@@ -102,7 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(workspace.tenant.name, style: const TextStyle(color: Color(0xFFDCCBE4))),
+                      Text(workspace.company, style: const TextStyle(color: Color(0xFFDCCBE4))),
                       Text(greeting(now), style: Type.h2.copyWith(color: Colors.white)),
                     ]),
                   ),

@@ -8,7 +8,7 @@ import '../state/session.dart';
 import '../theme.dart';
 import '../widgets/ui.dart';
 
-/// Finds out where the signed-in person belongs: their estate's land, or their own.
+/// Finds out where the signed-in person belongs: the company's land, or their own.
 class StartScreen extends StatefulWidget {
   const StartScreen({super.key});
 
@@ -29,11 +29,11 @@ class _StartScreenState extends State<StartScreen> {
     final session = context.read<Session>();
     setState(() => _error = null);
     try {
-      final estates = (await context.read<ApiClient>().workspaces()).where((w) => w.isEstateStaff).toList();
-      await session.useEstates(estates);
+      final found = await context.read<ApiClient>().workspace();
+      await session.useWorkspace(found.isStaff ? found : null);
     } on ApiException catch (e) {
       if (!session.isSignedIn || !mounted) return;
-      // Out on the land there is often no network. The last estate is still good to work in.
+      // Out on the land there is often no network. What the phone last knew is still good to work with.
       if (!e.isOffline || session.workspace == null) return setState(() => _error = e.message);
     }
     if (mounted) context.go(session.workspace == null ? '/my-land' : '/home');

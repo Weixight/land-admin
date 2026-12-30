@@ -1,16 +1,15 @@
 using LandAdmin.Application.Audit;
 using LandAdmin.Application.Common.Interfaces;
 using LandAdmin.Application.Common.Models;
-using LandAdmin.Application.Common.Tenancy;
 using LandAdmin.Contracts;
 using LandAdmin.Domain.Land;
-using LandAdmin.Domain.Tenancy;
+using LandAdmin.Domain.Companies;
 using Microsoft.EntityFrameworkCore;
 
 namespace LandAdmin.Application.Land;
 
-/// <summary>The plot sizes each ministry or estate sets for itself. The mobile and web apps read them from here.</summary>
-public sealed class PlotSizes(IApplicationDbContext db, ITenantContext tenant, AuditLog audit)
+/// <summary>The plot sizes the company sells. The mobile and web apps read them from here.</summary>
+public sealed class PlotSizes(IApplicationDbContext db, AuditLog audit)
 {
     public async Task<IReadOnlyList<PlotSizeDto>> ListAsync(CancellationToken ct) => ToDtos(await CurrentAsync(ct));
 
@@ -39,20 +38,20 @@ public sealed class PlotSizes(IApplicationDbContext db, ITenantContext tenant, A
             return $"removed {Describe(size)}";
         }, ct);
 
-    internal Task<Tenant> CurrentAsync(CancellationToken ct) => db.Tenants.SingleAsync(t => t.Id == tenant.TenantId, ct);
+    internal Task<Company> CurrentAsync(CancellationToken ct) => db.Companies.SingleAsync(ct);
 
-    private async Task<Result<IReadOnlyList<PlotSizeDto>>> ChangeAsync(Guid id, Func<Tenant, PlotSize, string> change, CancellationToken ct) =>
+    private async Task<Result<IReadOnlyList<PlotSizeDto>>> ChangeAsync(Guid id, Func<Company, PlotSize, string> change, CancellationToken ct) =>
         (await CurrentAsync(ct)).PlotSizes.Any(p => p.Id == id)
             ? await ChangeAsync(t => change(t, t.PlotSizes.Single(p => p.Id == id)), ct)
             : Error.NotFound("No such plot size here.");
 
     /// <param name="change">Makes the change and says what it was, for the audit trail.</param>
-    private async Task<Result<IReadOnlyList<PlotSizeDto>>> ChangeAsync(Func<Tenant, string> change, CancellationToken ct)
+    private async Task<Result<IReadOnlyList<PlotSizeDto>>> ChangeAsync(Func<Company, string> change, CancellationToken ct)
     {
         var t = await CurrentAsync(ct);
         try
         {
-            audit.Record("settings.plot_sizes_changed", "Tenant", t.Id.ToString(), change(t));
+            audit.Record("settings.plot_sizes_changed", "Company", t.Id.ToString(), change(t));
         }
         catch (ArgumentException e)
         {
@@ -68,7 +67,7 @@ public sealed class PlotSizes(IApplicationDbContext db, ITenantContext tenant, A
 
     private static string Describe(PlotSize p) => $"{p.Name} ({p.SquareMetres:#,0.##} m²)";
 
-    private static List<PlotSizeDto> ToDtos(Tenant t) =>
+    private static List<PlotSizeDto> ToDtos(Company t) =>
         t.PlotSizes.OrderByDescending(p => p.Id == t.StandardPlotSizeId).ThenBy(p => p.SquareMetres)
             .Select(p => new PlotSizeDto(p.Id, p.Name, p.WidthFeet, p.DepthFeet, p.SquareMetres, p.Id == t.StandardPlotSizeId)).ToList();
 }

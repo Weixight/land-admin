@@ -3,6 +3,7 @@ using LandAdmin.Application.Common;
 using LandAdmin.Application.Common.Interfaces;
 using LandAdmin.Application.Common.Models;
 using LandAdmin.Contracts;
+using Microsoft.EntityFrameworkCore;
 
 namespace LandAdmin.Application.Auth;
 
@@ -20,11 +21,8 @@ public sealed class AuthService(
 
     public async Task<Result<AuthResponse>> RegisterAsync(RegisterRequest req, CancellationToken ct)
     {
-        var errors = new Dictionary<string, string[]>();
-        if (string.IsNullOrWhiteSpace(req.FullName) || req.FullName.Trim().Length < 3) errors["fullName"] = ["Enter your full name."];
-        if (string.IsNullOrWhiteSpace(req.Email) || !req.Email.Contains('@')) errors["email"] = ["Enter a valid email address."];
-        var phoneNumber = PhoneNumbers.Normalize(req.PhoneNumber);
-        if (phoneNumber is null) errors["phoneNumber"] = ["Enter a valid phone number, for example 08031234567 or +2348031234567."];
+        if (!await db.Companies.AnyAsync(ct)) return Error.Conflict("This app is not set up yet. Open the web app to set your company up first.");
+        var (phoneNumber, errors) = AccountDetails.Check(req.FullName, req.Email, req.PhoneNumber);
         if (errors.Count > 0) return Error.Validation(errors);
 
         if (await identity.PhoneNumberInUseAsync(phoneNumber!, ct))
@@ -34,7 +32,7 @@ public sealed class AuthService(
         if (created.Value is not { } user) return created.Error!;
 
         await phone.SendCodeAsync(user, ct);
-        audit.RecordForUser(user.Id, "user.registered");
+        audit.RecordForUser(user.Id, "registered");
         return await tokens.IssueAsync(user, ct);
     }
 
@@ -94,7 +92,7 @@ public sealed class AuthService(
                 _ => "That code is not right.",
             });
 
-        audit.RecordForUser(user.Id, "user.phone_confirmed");
+        audit.RecordForUser(user.Id, "phone_confirmed");
         await db.SaveChangesAsync(ct);
         return (user with { PhoneConfirmed = true }).ToProfile();
     }

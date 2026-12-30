@@ -4,14 +4,14 @@ import '../state/session.dart';
 import 'survey_draft.dart';
 
 /// Keeps unsent surveys, and the last land records seen, on the phone, because land often has no network.
-/// Everything is held per person and per estate.
+/// Everything is held per person.
 class FieldStore {
   FieldStore(this._storage, this._session);
 
   final SessionStorage _storage;
   final Session _session;
 
-  String _key(String what) => 'field.${_session.auth?.user.id}.${_session.workspace?.tenant.slug}.$what';
+  String _key(String what) => 'field.${_session.auth?.user.id}.$what';
 
   Future<SurveyDraft?> draft(String landId) async {
     try {

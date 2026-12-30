@@ -49,7 +49,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           const Text('Create your account', style: Type.h1),
           Field('Full name', _name, fill: const [AutofillHints.name]),
           Field('Email', _email, keyboard: TextInputType.emailAddress, fill: const [AutofillHints.email]),
-          Field('Phone number', _phone, hint: 'the one your estate has for you', keyboard: TextInputType.phone, fill: const [AutofillHints.telephoneNumber]),
+          Field('Phone number', _phone, hint: 'the one on your land records', keyboard: TextInputType.phone, fill: const [AutofillHints.telephoneNumber]),
           Field('Password', _password, hint: '8 characters or more, with a capital letter, a small letter and a number', secret: true),
           Problem(_error),
           FilledButton(onPressed: _busy ? null : _register, child: Text(_busy ? 'Creating your account' : 'Create account')),

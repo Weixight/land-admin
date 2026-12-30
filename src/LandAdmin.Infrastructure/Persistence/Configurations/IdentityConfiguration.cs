@@ -51,6 +51,6 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
         b.Property(a => a.EntityType).HasMaxLength(80).IsRequired();
         b.Property(a => a.EntityId).HasMaxLength(80);
         b.Property(a => a.Remarks).HasMaxLength(2000);
-        b.HasIndex(a => new { a.TenantId, a.CreatedAt });
+        b.HasIndex(a => a.CreatedAt);
     }
 }

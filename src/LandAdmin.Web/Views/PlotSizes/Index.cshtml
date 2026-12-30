@@ -5,7 +5,7 @@
     var widest = Model.Sizes.Max(s => Math.Max(s.WidthFeet ?? Math.Sqrt(s.SquareMetres) * 3.2808, s.DepthFeet ?? Math.Sqrt(s.SquareMetres) * 3.2808));
 }
 <main class="page">
-    <partial name="_Title" model='("size", "land", "Plot sizes", $"The sizes {Model.Workspace.Tenant.Name} sells. The standard one is what “one plot” means on the web and the phone.")' />
+    <partial name="_Title" model='("size", "land", "Plot sizes", $"The sizes {Model.Workspace.Company.Name} sells. The standard one is what “one plot” means on the web and the phone.")' />
     <div class="grid3 start" style="grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr))">
     @foreach (var s in Model.Sizes)
     {

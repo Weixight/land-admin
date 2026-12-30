@@ -12,21 +12,11 @@ import 'package:land_admin/survey/phone_gps.dart';
 import 'package:land_admin/widgets/photo.dart';
 import 'package:material_ui/material_ui.dart';
 
-const greenfield = {
-  'id': '00000000-0000-0000-0000-000000000002',
-  'slug': 'greenfield-estate',
-  'name': 'Greenfield Estate',
-  'kind': 'PrivateEstate',
-  'branding': {
-    'appName': 'GREENFIELD',
-    'governmentName': null,
-    'agencyName': 'Greenfield Estate Ltd',
-    'seal': 'GE',
-    'tagline': 'Buy and pay for your plot with a verified allocation letter.',
-    'primaryColor': '#1F5F8B',
-  },
-  'parentStateSlug': null,
-};
+/// The company, as the server names it to someone with [roles].
+Map<String, Object> workspace(List<String> roles) => {
+      'company': {'name': 'Greenfield Estate', 'legalName': 'Greenfield Estate Ltd'},
+      'roles': roles,
+    };
 
 Map<String, dynamic> authJson({String access = 'access-1', String refresh = 'refresh-1', bool phoneConfirmed = true}) => {
       'accessToken': access,
@@ -39,7 +29,6 @@ Map<String, dynamic> authJson({String access = 'access-1', String refresh = 'ref
         'phoneNumber': '+2348031234567',
         'phoneConfirmed': phoneConfirmed,
         'kycStatus': 'NotStarted',
-        'isPlatformAdmin': false,
       },
     };
 
@@ -91,24 +80,24 @@ final payment = {
 /// The estate above, signed in to with [roles].
 FakeApi estateApi({List<String> roles = const ['EstateManager']}) => FakeApi()
   ..on('POST', '/api/auth/login', (_) => FakeApi.json(authJson()))
-  ..on('GET', '/api/me/workspaces', (_) => FakeApi.json([{'tenant': greenfield, 'roles': roles}]))
-  ..on('GET', '/api/tenant/land', (_) => FakeApi.json([palmCourt]))
-  ..on('GET', '/api/tenant/land/land-1', (_) => FakeApi.json(landDetail(palmCourt, [sold, free])))
-  ..on('GET', '/api/tenant/land/plot-1', (_) => FakeApi.json(landDetail(sold)))
-  ..on('GET', '/api/tenant/land/plot-2', (_) => FakeApi.json(landDetail(free)))
-  ..on('GET', '/api/tenant/land/land-1/map', (_) => FakeApi.json({
+  ..on('GET', '/api/me/workspace', (_) => FakeApi.json(workspace(roles)))
+  ..on('GET', '/api/land', (_) => FakeApi.json([palmCourt]))
+  ..on('GET', '/api/land/land-1', (_) => FakeApi.json(landDetail(palmCourt, [sold, free])))
+  ..on('GET', '/api/land/plot-1', (_) => FakeApi.json(landDetail(sold)))
+  ..on('GET', '/api/land/plot-2', (_) => FakeApi.json(landDetail(free)))
+  ..on('GET', '/api/land/land-1/map', (_) => FakeApi.json({
         'boundary': box(0, 0, 40, 40), 'unplaced': 0,
         'parcels': [{'landId': 'plot-1', 'label': 'A1', 'corners': box(0, 0, 20, 40)}, {'landId': 'plot-2', 'label': 'A2', 'corners': box(20, 0, 20, 40)}],
       }))
-  ..on('GET', '/api/tenant/sales/summary', (_) => FakeApi.json({'paid': 1800000, 'balance': 1200000, 'overdue': 0}))
-  ..on('GET', '/api/tenant/allocations', (_) => FakeApi.json([allocation]))
-  ..on('GET', '/api/tenant/allocations/al-1', (_) => FakeApi.json({'allocation': allocation, 'payments': [payment]}))
-  ..on('GET', '/api/tenant/payments', (_) => FakeApi.json([payment]))
-  ..on('GET', '/api/tenant/work', (_) => FakeApi.json(waiting(ready: roles.contains('SurveyOfficer') ? 0 : 1)))
-  ..on('GET', '/api/tenant/sales/report', (_) => FakeApi.json({'months': [{'month': '2026-11-01', 'payments': 1, 'amount': 5}, {'month': '2026-12-01', 'payments': 2, 'amount': 2900000}]}))
-  ..on('GET', '/api/tenant/sales/overdue', (_) => FakeApi.json([{'allocation': {...allocation, 'standing': 'Overdue', 'overdue': 400000}, 'daysLate': 33, 'remindedAt': null}]))
-  ..on('GET', '/api/tenant/survey-records', (_) => FakeApi.json([]))
-  ..on('GET', '/api/tenant/subscribers', (_) => FakeApi.json([]));
+  ..on('GET', '/api/sales/summary', (_) => FakeApi.json({'paid': 1800000, 'balance': 1200000, 'overdue': 0}))
+  ..on('GET', '/api/allocations', (_) => FakeApi.json([allocation]))
+  ..on('GET', '/api/allocations/al-1', (_) => FakeApi.json({'allocation': allocation, 'payments': [payment]}))
+  ..on('GET', '/api/payments', (_) => FakeApi.json([payment]))
+  ..on('GET', '/api/work', (_) => FakeApi.json(waiting(ready: roles.contains('SurveyOfficer') ? 0 : 1)))
+  ..on('GET', '/api/sales/report', (_) => FakeApi.json({'months': [{'month': '2026-11-01', 'payments': 1, 'amount': 5}, {'month': '2026-12-01', 'payments': 2, 'amount': 2900000}]}))
+  ..on('GET', '/api/sales/overdue', (_) => FakeApi.json([{'allocation': {...allocation, 'standing': 'Overdue', 'overdue': 400000}, 'daysLate': 33, 'remindedAt': null}]))
+  ..on('GET', '/api/survey-records', (_) => FakeApi.json([]))
+  ..on('GET', '/api/subscribers', (_) => FakeApi.json([]));
 
 Map<String, Object?> waiting({int ready = 0}) => {
       'readyToAllot': ready, 'readyNames': [if (ready > 0) 'Ngozi Sample'], 'surveysToSign': 1, 'surveyLands': ['PC-A-002'],

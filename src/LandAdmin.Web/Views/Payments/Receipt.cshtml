@@ -8,7 +8,7 @@
 <a class="link back no-print" asp-action="Index" asp-route-id="@p.Id">@Icon("left", 18) Back to the payment</a>
 <div class="beside">
     <article class="sheet">
-        <div class="head"><b style="font-size: 20px">@Model.Workspace.Tenant.Branding.AgencyName</b><div class="sm r">@Display.ReceiptNumber(p)<br />@Display.Day(Display.Today)</div></div>
+        <div class="head"><b style="font-size: 20px">@Model.Workspace.Company.LegalName</b><div class="sm r">@Display.ReceiptNumber(p)<br />@Display.Day(Display.Today)</div></div>
         <h1>Receipt</h1>
         <div class="big" style="font-size: 34px">@Display.Naira(p.Amount)</div>
         <p>Received from <b>@p.Payer.Name</b> on @Display.Day(p.PaidOn) by @Display.Method(p.Method).ToLowerInvariant()@(p.Reference is null ? "" : ", reference " + p.Reference).</p>

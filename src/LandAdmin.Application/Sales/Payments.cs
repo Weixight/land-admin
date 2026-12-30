@@ -2,7 +2,6 @@ using LandAdmin.Application.Audit;
 using LandAdmin.Application.Common;
 using LandAdmin.Application.Common.Interfaces;
 using LandAdmin.Application.Common.Models;
-using LandAdmin.Application.Common.Tenancy;
 using LandAdmin.Application.Files;
 using LandAdmin.Contracts;
 using LandAdmin.Domain.Sales;
@@ -12,7 +11,7 @@ namespace LandAdmin.Application.Sales;
 
 /// <summary>Records of money received for land, with who paid it and the payment reference. Nothing is collected online.</summary>
 public sealed class Payments(
-    IApplicationDbContext db, ITenantContext tenant, ICurrentUser current, IIdentityService identity,
+    IApplicationDbContext db, ICurrentUser current, IIdentityService identity,
     Allocations allocations, FileStore files, AuditLog audit, TimeProvider clock)
 {
     /// <param name="search">Part of a payment reference, a payer's or subscriber's name, or the land.</param>
@@ -65,7 +64,7 @@ public sealed class Payments(
 
     public async Task<Result<PaymentDto>> RecordAsync(Guid allocationId, RecordPaymentRequest req, CancellationToken ct)
     {
-        if (current.UserId is not { } userId || tenant.TenantId is not { } tenantId) return Error.Unauthorized();
+        if (current.UserId is not { } userId) return Error.Unauthorized();
         if (req.Id == Guid.Empty) return Error.Validation("id", "The payment needs an id.");
         var allocation = await db.Allocations.FirstOrDefaultAsync(a => a.Id == allocationId, ct);
         if (allocation is null) return Allocations.NoAllocation();
@@ -98,7 +97,7 @@ public sealed class Payments(
         if (req.Amount > balance && !req.AllowOverpayment)
             return Error.Conflict($"This is more than the {Money.Naira(Math.Max(0, balance))} still owed.");
 
-        var payment = new Payment(req.Id, tenantId, allocationId, userId, req.Amount, req.PaidOn, method, reference, payer.Value!, into, note, req.EvidenceFileId);
+        var payment = new Payment(req.Id, allocationId, userId, req.Amount, req.PaidOn, method, reference, payer.Value!, into, note, req.EvidenceFileId);
         db.Payments.Add(payment);
         audit.Record("payment.recorded", "Payment", payment.Id.ToString(), $"{Money.Naira(payment.Amount)} by {payment.Payer.Name}, {method}{(reference is null ? "" : $" {reference}")}");
         return await SaveAsync(payment.Id, ct);

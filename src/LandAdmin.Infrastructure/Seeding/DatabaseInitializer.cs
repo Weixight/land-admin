@@ -1,7 +1,6 @@
-using LandAdmin.Domain.Tenancy;
+using LandAdmin.Domain.Companies;
 using LandAdmin.Infrastructure.Identity;
 using LandAdmin.Infrastructure.Persistence;
-using LandAdmin.Application.Common.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -13,16 +12,20 @@ namespace LandAdmin.Infrastructure.Seeding;
 public sealed class DatabaseOptions
 {
     public bool MigrateOnStartup { get; set; }
-    public bool SeedDemoTenants { get; set; }
 
-    /// <summary>Also fills the demo estate with made-up land, subscribers and payments. For development only.</summary>
+    /// <summary>Sets an empty database up as a made-up company with the administrator below. For development only.</summary>
+    public bool SeedDemoCompany { get; set; }
+
+    /// <summary>Also gives the made-up company land, subscribers and payments.</summary>
     public bool SeedDemoLand { get; set; }
-    public string? PlatformAdminEmail { get; set; }
-    public string? PlatformAdminPassword { get; set; }
+    public string DemoAdminEmail { get; set; } = "";
+    public string DemoAdminPassword { get; set; } = "";
 }
 
 public static class DatabaseInitializer
 {
+    public const string DemoCompany = "Greenfield Estate";
+
     public static async Task InitializeAsync(IServiceProvider services, CancellationToken ct = default)
     {
         using var scope = services.CreateScope();
@@ -37,57 +40,25 @@ public static class DatabaseInitializer
             await db.Database.MigrateAsync(ct);
         }
 
-        if (options.SeedDemoTenants && !await db.Tenants.AnyAsync(ct))
+        // Only ever into an empty database, so that a real company never gets made-up records.
+        if (options.SeedDemoCompany && !await db.Companies.AnyAsync(ct))
         {
-            var oyo = DemoData.Oyo();
-            db.Tenants.AddRange(oyo, DemoData.DemoState(), DemoData.Greenfield(oyo.Id));
+            var admin = await DemoAdminAsync(sp.GetRequiredService<UserManager<AppUser>>(), options);
+            db.Companies.Add(new Company(DemoCompany, "Greenfield Estate Ltd"));
+            db.CompanyMemberships.Add(new CompanyMembership(admin.Id, CompanyRole.Administrator, grantedByUserId: null));
             await db.SaveChangesAsync(ct);
-            log.LogInformation("Seeded demo tenants");
-        }
-
-        if (!string.IsNullOrWhiteSpace(options.PlatformAdminEmail) && !string.IsNullOrWhiteSpace(options.PlatformAdminPassword))
-        {
-            var users = sp.GetRequiredService<UserManager<AppUser>>();
-            if (await users.FindByEmailAsync(options.PlatformAdminEmail) is null)
-            {
-                var admin = new AppUser
-                {
-                    UserName = options.PlatformAdminEmail,
-                    Email = options.PlatformAdminEmail,
-                    EmailConfirmed = true,
-                    FullName = "Platform administrator",
-                    IsPlatformAdmin = true,
-                };
-                var result = await users.CreateAsync(admin, options.PlatformAdminPassword);
-                if (!result.Succeeded)
-                    throw new InvalidOperationException("Could not create the platform admin: " + string.Join("; ", result.Errors.Select(e => e.Description)));
-                log.LogInformation("Created platform admin {Email}", options.PlatformAdminEmail);
-            }
-
-            if (options.SeedDemoTenants)
-                await MakeAdminOfDemoTenantsAsync(services, options.PlatformAdminEmail, ct);
-            if (options.SeedDemoTenants && options.SeedDemoLand)
-                await DemoLand.AddAsync(services, options.PlatformAdminEmail, ct);
+            if (options.SeedDemoLand) await DemoLand.AddAsync(db, admin.Id, ct);
+            log.LogInformation("Set up the demo company with the administrator {Email}", options.DemoAdminEmail);
         }
     }
 
-    /// <summary>In development, the platform admin also administers each demo tenant so the portal has something to show.</summary>
-    private static async Task MakeAdminOfDemoTenantsAsync(IServiceProvider services, string adminEmail, CancellationToken ct)
+    private static async Task<AppUser> DemoAdminAsync(UserManager<AppUser> users, DatabaseOptions options)
     {
-        string[] slugs = [DemoData.OyoSlug, DemoData.DemoStateSlug, DemoData.GreenfieldSlug];
-        foreach (var slug in slugs)
-        {
-            using var scope = services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<LandAdminDbContext>();
-            var tenant = await db.Tenants.FirstOrDefaultAsync(t => t.Slug == slug, ct);
-            var admin = await db.Users.FirstOrDefaultAsync(u => u.NormalizedEmail == adminEmail.ToUpperInvariant(), ct);
-            if (tenant is null || admin is null) continue;
-
-            scope.ServiceProvider.GetRequiredService<TenantContext>().Set(tenant.Id, tenant.Slug);
-            if (await db.TenantMemberships.AnyAsync(m => m.UserId == admin.Id && m.Role == TenantRole.Administrator, ct)) continue;
-
-            db.TenantMemberships.Add(new TenantMembership(tenant.Id, admin.Id, TenantRole.Administrator, grantedByUserId: null));
-            await db.SaveChangesAsync(ct);
-        }
+        if (await users.FindByEmailAsync(options.DemoAdminEmail) is { } found) return found;
+        var admin = new AppUser { UserName = options.DemoAdminEmail, Email = options.DemoAdminEmail, EmailConfirmed = true, FullName = "Demo administrator" };
+        var result = await users.CreateAsync(admin, options.DemoAdminPassword);
+        if (!result.Succeeded)
+            throw new InvalidOperationException("Could not create the demo administrator: " + string.Join("; ", result.Errors.Select(e => e.Description)));
+        return admin;
     }
 }

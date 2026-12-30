@@ -24,9 +24,10 @@ internal sealed class IdentityService(UserManager<AppUser> users) : IIdentitySer
     public Task<bool> PhoneNumberInUseAsync(string phoneNumber, CancellationToken ct) =>
         users.Users.AnyAsync(u => u.PhoneNumber == phoneNumber, ct);
 
-    public async Task<Result<UserAccount>> CreateAsync(string fullName, string email, string phoneNumber, string password, CancellationToken ct)
+    public async Task<Result<UserAccount>> CreateAsync(string fullName, string email, string phoneNumber, string password, CancellationToken ct, Action<Guid>? savedWithIt = null)
     {
         var user = new AppUser { FullName = fullName, Email = email, UserName = email, PhoneNumber = phoneNumber };
+        savedWithIt?.Invoke(user.Id); // UserManager saves the same context, so both are saved or neither is
         var created = await users.CreateAsync(user, password);
         if (created.Succeeded) return ToAccount(user)!;
 
@@ -62,5 +63,5 @@ internal sealed class IdentityService(UserManager<AppUser> users) : IIdentitySer
 
     private static UserAccount? ToAccount(AppUser? u) => u is null
         ? null
-        : new UserAccount(u.Id, u.FullName, u.Email ?? "", u.PhoneNumber, u.PhoneNumberConfirmed, u.KycStatus, u.IsPlatformAdmin, u.LockoutEnd);
+        : new UserAccount(u.Id, u.FullName, u.Email ?? "", u.PhoneNumber, u.PhoneNumberConfirmed, u.KycStatus, u.LockoutEnd);
 }

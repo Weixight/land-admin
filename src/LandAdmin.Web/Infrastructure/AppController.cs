@@ -1,5 +1,6 @@
 using LandAdmin.Client;
 using LandAdmin.Contracts;
+using LandAdmin.Web.Controllers;
 using LandAdmin.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -7,7 +8,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 namespace LandAdmin.Web.Infrastructure;
 
 /// <summary>
-/// Only staff of the current estate who hold one of these roles may open the page. Without roles, any staff may.
+/// Only staff who hold one of these roles may open the page. Without roles, any staff may.
 /// The API checks again; this is what keeps people away from pages they can't use.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
@@ -17,14 +18,14 @@ public sealed class StaffAttribute(params string[] roles) : Attribute
 }
 
 /// <summary>
-/// Base for pages. For a signed-in person it loads the estates they work for once per request, selects the one in
-/// their workspace cookie, and hands it to the layout.
+/// Base for pages. Loads the company once per request, with the signed-in person's roles in it, and hands them to the
+/// layout. Until the app is set up, every page leads to the setup page.
 /// </summary>
 public abstract class AppController(LandAdminApiClient api, ApiSession session) : Controller
 {
     protected LandAdminApiClient Api { get; } = api;
     protected ApiSession Session { get; } = session;
-    protected IReadOnlyList<WorkspaceDto> Workspaces { get; private set; } = [];
+    protected SetupStateDto? Setup { get; private set; }
     protected WorkWaitingDto? Work { get; private set; }
 
     /// <summary>A script on the page asked for this, to show it without leaving the page.</summary>
@@ -36,10 +37,20 @@ public abstract class AppController(LandAdminApiClient api, ApiSession session) 
     {
         if (User.Identity?.IsAuthenticated == true && Session.IsSignedIn)
         {
-            // This app is for private estates. A person's other workspaces belong to other apps.
-            Workspaces = (await Api.WorkspacesAsync(Aborted)).Where(w => w.Tenant.Kind == "PrivateEstate" && w.Roles.Any(RoleLabels.Staff.Contains)).ToList();
-            var wanted = WorkspaceCookie.Read(HttpContext);
-            Session.SelectWorkspace(Workspaces.FirstOrDefault(w => w.Tenant.Slug == wanted) ?? Workspaces.FirstOrDefault());
+            var here = await Api.WorkspaceAsync(Aborted);
+            ViewData["Company"] = here.Company.Name;
+            // Someone without a staff role is a subscriber: they see their own land and nothing else.
+            Session.SelectWorkspace(here.Roles.Any(RoleLabels.Staff.Contains) ? here : null);
+        }
+        else
+        {
+            Setup = await Api.SetupStateAsync(Aborted);
+            ViewData["Company"] = Setup.CompanyName;
+            if (!Setup.Done && this is not SetupController)
+            {
+                context.Result = RedirectToAction("Index", "Setup");
+                return;
+            }
         }
 
         // The counts in the menu and the bell. A script fetching a part of a page doesn't show them.
@@ -50,12 +61,11 @@ public abstract class AppController(LandAdminApiClient api, ApiSession session) 
         }
         ViewData["Work"] = Work;
         ViewData[nameof(ApiSession)] = Session;
-        ViewData["Workspaces"] = Workspaces;
 
         if (context.ActionDescriptor.EndpointMetadata.OfType<StaffAttribute>().LastOrDefault() is { } staff
             && !(Session.Workspace is { } ws && (staff.Roles.Count == 0 || staff.Roles.Any(ws.Roles.Contains))))
         {
-            Flash("Your role in this estate doesn't open that page.", error: true);
+            Flash("Your role doesn't open that page.", error: true);
             context.Result = RedirectToAction("Index", "Home");
             return;
         }
@@ -63,6 +73,17 @@ public abstract class AppController(LandAdminApiClient api, ApiSession session) 
     }
 
     protected void Flash(string message, bool error = false) => TempData[error ? "Error" : "Notice"] = message;
+
+    /// <summary>Puts what the API said is wrong next to the fields it is about. They have the same names there and on the form.</summary>
+    protected void ShowErrors(ApiException e, object form)
+    {
+        foreach (var (field, messages) in e.Errors)
+        {
+            var name = form.GetType().GetProperties().FirstOrDefault(p => p.Name.Equals(field, StringComparison.OrdinalIgnoreCase))?.Name ?? "";
+            foreach (var m in messages) ModelState.AddModelError(name, m);
+        }
+        if (e.Errors.Count == 0) ModelState.AddModelError("", e.Message);
+    }
 
     protected IActionResult LocalOrHome(string? returnUrl) =>
         Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction("Index", "Home");

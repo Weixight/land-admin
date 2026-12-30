@@ -30,16 +30,15 @@ public sealed class AllocatedParcel
 /// One or more pieces of land given to one subscriber: a single plot, several plots, or a farm of hundreds of
 /// acres. Each piece points back here while it is held, which is what stops it being sold twice.
 /// </summary>
-public sealed class Allocation : Entity, ITenantOwned
+public sealed class Allocation : Entity
 {
     private readonly List<AllocatedParcel> _parcels = [];
 
     private Allocation() { }
 
-    public Allocation(Guid tenantId, Guid subscriberId, string? fileNumber, DateOnly agreedOn, IEnumerable<(LandUnit Land, decimal Price)> parcels,
+    public Allocation(Guid subscriberId, string? fileNumber, DateOnly agreedOn, IEnumerable<(LandUnit Land, decimal Price)> parcels,
         decimal? firstPayment = null, int months = 0)
     {
-        TenantId = tenantId;
         SubscriberId = subscriberId;
         FileNumber = fileNumber;
         AgreedOn = agreedOn;
@@ -57,7 +56,6 @@ public sealed class Allocation : Entity, ITenantOwned
         if (FirstPayment < 0 || FirstPayment > Price) throw new ArgumentException("The first payment can't be more than the price.", nameof(firstPayment));
     }
 
-    public Guid TenantId { get; private set; }
     public Guid SubscriberId { get; private set; }
 
     /// <summary>The estate's own number for this allocation, if it uses one.</summary>

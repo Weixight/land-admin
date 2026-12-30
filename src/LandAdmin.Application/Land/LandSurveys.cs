@@ -1,7 +1,6 @@
 using LandAdmin.Application.Audit;
 using LandAdmin.Application.Common.Interfaces;
 using LandAdmin.Application.Common.Models;
-using LandAdmin.Application.Common.Tenancy;
 using LandAdmin.Contracts;
 using LandAdmin.Domain.Land;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +12,7 @@ namespace LandAdmin.Application.Land;
 /// preview), and records a surveyor's sign-off.
 /// </summary>
 public sealed class LandSurveys(
-    IApplicationDbContext db, ITenantContext tenant, ICurrentUser current, IIdentityService identity,
+    IApplicationDbContext db, ICurrentUser current, IIdentityService identity,
     BoundaryChecks checks, AuditLog audit, TimeProvider clock)
 {
     private const int MaxPoints = 500;
@@ -21,7 +20,7 @@ public sealed class LandSurveys(
 
     public async Task<Result<SurveyDto>> SubmitAsync(Guid landId, SubmitSurveyRequest req, CancellationToken ct)
     {
-        if (current.UserId is not { } userId || tenant.TenantId is not { } tenantId) return Error.Unauthorized();
+        if (current.UserId is not { } userId) return Error.Unauthorized();
         var land = await db.LandUnits.AsNoTracking().FirstOrDefaultAsync(l => l.Id == landId, ct);
         if (land is null) return LandRegister.NoLand();
         if (req.Id == Guid.Empty) return Error.Validation("id", "The survey needs an id.");
@@ -51,7 +50,7 @@ public sealed class LandSurveys(
         if (!BoundaryChecks.IsSimple(points.Select(p => p.Position).ToList()))
             return Error.Validation("points", "The boundary crosses itself. Capture the beacons in order around the land.");
 
-        var survey = new BoundarySurvey(req.Id, tenantId, landId, userId, method, Clean(req.Receiver), Clean(req.CorrectionSource), req.AntennaHeight, points, closing);
+        var survey = new BoundarySurvey(req.Id, landId, userId, method, Clean(req.Receiver), Clean(req.CorrectionSource), req.AntennaHeight, points, closing);
         if (survey.SquareMetres < 1) return Error.Validation("points", "The beacons don't enclose any land.");
 
         db.BoundarySurveys.Add(survey);

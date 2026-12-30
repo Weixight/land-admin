@@ -59,7 +59,7 @@ class _MoreScreenState extends State<MoreScreen> {
           const Text('Company', style: Type.h3),
           if (workspace?.hasRole(Roles.administrator) ?? false) row(Icons.badge_outlined, Hue.slate, 'Team and roles', '/more/team'),
           row(Icons.verified_user_outlined, Hue.slate, 'Your account', '/more/account'),
-          OpenRow(leading: const IconTile(Icons.place_outlined, Hue.land), title: 'My own land', about: 'Land an estate holds for you', onTap: () => context.push('/my-land')),
+          OpenRow(leading: const IconTile(Icons.place_outlined, Hue.land), title: 'My own land', about: 'Land held in your name', onTap: () => context.push('/my-land')),
           OpenRow(key: const Key('sign-out'), leading: const IconTile(Icons.logout, Hue.slate), title: 'Sign out', trailing: const SizedBox.shrink(), onTap: context.read<ApiClient>().logout),
         ]),
         Panel([
@@ -76,7 +76,7 @@ class _MoreScreenState extends State<MoreScreen> {
   }
 }
 
-/// The person's details, their phone number, and which company they are working in.
+/// The person's details and their phone number.
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
 
@@ -90,28 +90,13 @@ class AccountScreen extends StatelessWidget {
         Facts([
           ('Email', user.email),
           ('Phone', user.phoneNumber ?? 'Not given'),
-          if (here != null) ('Role here', here.roles.where(Roles.staff.contains).map(Roles.label).join(', ')),
+          if (here != null) ('Your role', here.roles.where(Roles.staff.contains).map(Roles.label).join(', ')),
         ]),
         if (!user.phoneConfirmed)
           Panel(gap: 10, [
             const Text('Confirm your phone number', style: Type.h3),
             const Text('It proves the number is yours, so that your own land can be shown to you.'),
             FilledButton(onPressed: () => context.push('/verify-phone'), child: const Text('Confirm my number')),
-          ]),
-        if (session.estates.length > 1)
-          Panel([
-            const Text('Companies', style: Type.h3),
-            for (final w in session.estates)
-              OpenRow(
-                leading: Avatar(w.tenant.name),
-                title: w.tenant.name,
-                about: w.tenant.slug == here?.tenant.slug ? 'Working here now' : null,
-                onTap: () async {
-                  final router = GoRouter.of(context);
-                  await session.selectWorkspace(w);
-                  router.go('/');
-                },
-              ),
           ]),
       ]),
     );

@@ -3,7 +3,6 @@ using LandAdmin.Application.Audit;
 using LandAdmin.Application.Common;
 using LandAdmin.Application.Common.Interfaces;
 using LandAdmin.Application.Common.Models;
-using LandAdmin.Application.Common.Tenancy;
 using LandAdmin.Application.Files;
 using LandAdmin.Contracts;
 using LandAdmin.Domain.Land;
@@ -13,7 +12,7 @@ namespace LandAdmin.Application.Land;
 
 /// <summary>Brings existing paper survey plans into the app: import the scan, read the boundary from it, correct it, adopt it.</summary>
 public sealed class PaperPlans(
-    IApplicationDbContext db, ITenantContext tenant, ICurrentUser current, IIdentityService identity,
+    IApplicationDbContext db, ICurrentUser current, IIdentityService identity,
     FileStore files, BoundaryChecks checks, AuditLog audit, TimeProvider clock)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -22,14 +21,14 @@ public sealed class PaperPlans(
 
     public async Task<Result<PlanDto>> ImportAsync(Guid landId, ImportPlanRequest req, CancellationToken ct)
     {
-        if (current.UserId is not { } userId || tenant.TenantId is not { } tenantId) return Error.Unauthorized();
+        if (current.UserId is not { } userId) return Error.Unauthorized();
         var land = await db.LandUnits.AsNoTracking().FirstOrDefaultAsync(l => l.Id == landId, ct);
         if (land is null) return LandRegister.NoLand();
         if (!await files.CanAttachAsync(req.FileId, ct)) return Error.Validation("fileId", "Upload the scan of the plan first.");
         if (await db.PaperPlans.AnyAsync(p => p.FileId == req.FileId, ct)) return Error.Conflict("That scan is already imported.");
         if (ToTitle(req.Title) is var title && title.Error is { } wrong) return wrong;
 
-        var plan = new PaperPlan(tenantId, landId, req.FileId, userId, title.Value!);
+        var plan = new PaperPlan(landId, req.FileId, userId, title.Value!);
         db.PaperPlans.Add(plan);
         audit.Record("plan.imported", "Plan", plan.Id.ToString(), $"{land.Reference}{(plan.PlanNumber is { } n ? $": {n}" : "")}");
         return await SaveAsync(plan, land, ct);

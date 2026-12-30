@@ -25,7 +25,6 @@ internal sealed class JwtAccessTokenIssuer(IOptions<JwtOptions> options) : IAcce
             new(AppClaims.Name, user.FullName),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
         };
-        if (user.IsPlatformAdmin) claims.Add(new(AppClaims.PlatformAdmin, "true"));
 
         var jwt = new JwtSecurityToken(
             issuer: _o.Issuer,

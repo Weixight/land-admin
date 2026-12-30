@@ -1,47 +1,44 @@
-using System.Text.RegularExpressions;
 using LandAdmin.Domain.Common;
 using LandAdmin.Domain.Land;
 
-namespace LandAdmin.Domain.Tenancy;
+namespace LandAdmin.Domain.Companies;
 
-public sealed partial class Tenant : Entity
+/// <summary>
+/// The estate company this installation belongs to. Each company runs its own copy of the app on its own
+/// database, so there is one of these, made when the app is first set up.
+/// </summary>
+public sealed class Company : Entity
 {
     private readonly List<PlotSize> _plotSizes = [];
 
-    private Tenant() { }
+    private Company() { }
 
-    public Tenant(string slug, string name, TenantKind kind, TenantBranding branding, Guid? parentStateTenantId = null)
+    public Company(string name, string? legalName = null)
     {
-        if (!SlugPattern().IsMatch(slug))
-            throw new ArgumentException("Slug must be 3-40 lowercase letters, digits or hyphens.", nameof(slug));
-        if (kind == TenantKind.StateMinistry && parentStateTenantId is not null)
-            throw new ArgumentException("A state ministry has no parent state.", nameof(parentStateTenantId));
-
-        Slug = slug;
-        Name = name;
-        Kind = kind;
-        Branding = branding;
-        ParentStateTenantId = parentStateTenantId;
-
+        Rename(name, legalName);
         var standard = PlotSize.Standard();
         _plotSizes.Add(standard);
         StandardPlotSizeId = standard.Id;
     }
 
-    /// <summary>Short id used in URLs and the X-Tenant header, e.g. "oyo" or "greenfield-estate".</summary>
-    public string Slug { get; private set; } = "";
+    /// <summary>The name people know it by, shown across the apps.</summary>
     public string Name { get; private set; } = "";
-    public TenantKind Kind { get; private set; }
-    public TenantBranding Branding { get; private set; } = new();
-    public bool IsActive { get; private set; } = true;
 
-    /// <summary>
-    /// For a private estate, the state ministry whose registry its mother title sits in.
-    /// Estate hand-offs (C of O for an estate plot) go to this tenant.
-    /// </summary>
-    public Guid? ParentStateTenantId { get; private set; }
+    /// <summary>The name printed on letters and receipts, such as "Greenfield Estate Ltd".</summary>
+    public string LegalName { get; private set; } = "";
 
-    /// <summary>The plot sizes allotted here, managed by this tenant's own administrator. There is always at least one.</summary>
+    public void Rename(string name, string? legalName)
+    {
+        name = name.Trim();
+        legalName = legalName?.Trim();
+        if (name.Length is < 2 or > MaxName) throw new ArgumentException($"Enter the company's name, up to {MaxName} characters.");
+        if (legalName?.Length > MaxName) throw new ArgumentException($"The name on letters can be up to {MaxName} characters.");
+        (Name, LegalName) = (name, string.IsNullOrEmpty(legalName) ? name : legalName);
+    }
+
+    public const int MaxName = 200;
+
+    /// <summary>The plot sizes allotted here, managed by its administrator. There is always at least one.</summary>
     public IReadOnlyList<PlotSize> PlotSizes => _plotSizes;
 
     /// <summary>The size "one plot" means here unless another is chosen.</summary>
@@ -76,11 +73,4 @@ public sealed partial class Tenant : Entity
         if (_plotSizes.Any(p => p != except && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
             throw new ArgumentException($"There is already a plot size called {name}.");
     }
-
-    public void Deactivate() => IsActive = false;
-    public void Activate() => IsActive = true;
-    public void Rebrand(TenantBranding branding) => Branding = branding;
-
-    [GeneratedRegex("^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$")]
-    private static partial Regex SlugPattern();
 }

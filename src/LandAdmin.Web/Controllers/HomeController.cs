@@ -1,3 +1,4 @@
+using System.Net;
 using LandAdmin.Client;
 using LandAdmin.Contracts;
 using LandAdmin.Web.Infrastructure;
@@ -37,26 +38,19 @@ public sealed class HomeController(LandAdminApiClient api, ApiSession session) :
         return PageOrPart("Search", string.IsNullOrWhiteSpace(q) ? new List<SearchHitDto>() : await Api.SearchAsync(q, Aborted));
     }
 
-    [Authorize, HttpPost]
-    public IActionResult Select(string slug)
-    {
-        if (Workspaces.Any(w => w.Tenant.Slug == slug)) WorkspaceCookie.Write(HttpContext, slug);
-        return RedirectToAction(nameof(Index));
-    }
-
     [AllowAnonymous]
     public IActionResult Error() => View();
 }
 
-/// <summary>A subscriber's own land, in every estate that has their confirmed phone number.</summary>
+/// <summary>A subscriber's own land, found by their confirmed phone number.</summary>
 [Authorize, Route("my-land")]
 public sealed class MyLandController(LandAdminApiClient api, ApiSession session) : AppController(api, session)
 {
     [HttpGet("")]
     public async Task<IActionResult> Index()
     {
-        var estates = await Task.WhenAll((await Api.MyEstatesAsync(Aborted)).Select(async t => (Estate: t, Land: await Api.MyLandAsync(t.Slug, Aborted))));
         ViewData["Nav"] = "mine";
-        return View(estates);
+        try { return View(await Api.MyLandAsync(Aborted)); }
+        catch (ApiException e) when (e.Status is HttpStatusCode.Forbidden or HttpStatusCode.NotFound) { return View(null as MyLandDto); } // not confirmed, or not a subscriber
     }
 }

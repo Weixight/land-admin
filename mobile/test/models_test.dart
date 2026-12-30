@@ -15,11 +15,10 @@ void main() {
     expect(again.refreshToken, 'refresh-1');
   });
 
-  test('only an estate\'s own staff work in its workspace', () {
-    Workspace of(String kind, List<String> roles) => Workspace.fromJson({'tenant': {...greenfield, 'kind': kind}, 'roles': roles});
-    expect(of('PrivateEstate', [Roles.estateManager]).isEstateStaff, isTrue);
-    expect(of('PrivateEstate', ['Citizen']).isEstateStaff, isFalse);
-    expect(of('StateMinistry', [Roles.administrator]).isEstateStaff, isFalse);
+  test('only people with a staff role work in the company', () {
+    expect(Workspace.fromJson(workspace([Roles.estateManager])).isStaff, isTrue);
+    expect(Workspace.fromJson(workspace(['Citizen'])).isStaff, isFalse);
+    expect(Workspace.fromJson(workspace([])).isStaff, isFalse);
   });
 
   test('role labels read as plain words', () {

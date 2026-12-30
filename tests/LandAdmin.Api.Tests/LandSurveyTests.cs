@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using LandAdmin.Contracts;
 using LandAdmin.Domain.Land;
-using LandAdmin.Infrastructure.Seeding;
 
 namespace LandAdmin.Api.Tests;
 
@@ -27,21 +26,21 @@ public sealed class LandSurveyTests(ApiFactory api)
 
     private static SubmitSurveyRequest Rtk(List<SurveyPointDto> points) => new(Guid.NewGuid(), "RtkReceiver", "Test receiver", "caster/MOUNT", 1.8, points, points[0]);
 
-    private Task<HttpClient> StaffAsync(string role, string tenant = DemoData.GreenfieldSlug) => api.StaffAsync(role, tenant);
+    private Task<HttpClient> StaffAsync(string role) => api.StaffAsync(role);
 
     private static Task<T> Read<T>(HttpResponseMessage res) => res.ReadAsync<T>();
 
     private static async Task<LandDto> AddLandAsync(HttpClient c) =>
-        await Read<LandDto>(await c.PostAsJsonAsync("/api/tenant/land", new CreateLandRequest(Ref("LAND"), "Test land")));
+        await Read<LandDto>(await c.PostAsJsonAsync("/api/land", new CreateLandRequest(Ref("LAND"), "Test land")));
 
     private static Task<HttpResponseMessage> Allot(HttpClient c, LandDto land, double quantity, string unit) =>
-        c.PostAsJsonAsync($"/api/tenant/land/{land.Id}/allotments", new CreateAllotmentRequest(Ref("PLOT"), null, new LandSizeDto(quantity, unit)));
+        c.PostAsJsonAsync($"/api/land/{land.Id}/allotments", new CreateAllotmentRequest(Ref("PLOT"), null, new LandSizeDto(quantity, unit)));
 
     private static async Task<SurveyDto> SubmitAsync(HttpClient c, LandDto land, SubmitSurveyRequest req) =>
-        await Read<SurveyDto>(await c.PostAsJsonAsync($"/api/tenant/land/{land.Id}/surveys", req));
+        await Read<SurveyDto>(await c.PostAsJsonAsync($"/api/land/{land.Id}/surveys", req));
 
     private static Task<HttpResponseMessage> Sign(HttpClient c, SurveyDto s) =>
-        c.PostAsJsonAsync($"/api/tenant/surveys/{s.Id}/sign", new SignSurveyRequest("Surv. Test Person", "SURV/TEST/1", true, null));
+        c.PostAsJsonAsync($"/api/surveys/{s.Id}/sign", new SignSurveyRequest("Surv. Test Person", "SURV/TEST/1", true, null));
 
     [Fact]
     public async Task A_whole_land_and_its_allotments_are_measured_signed_and_balanced()
@@ -66,7 +65,7 @@ public sealed class LandSurveyTests(ApiFactory api)
 
         await Read<SurveyDto>(await Sign(officer, await SubmitAsync(officer, plot, Rtk(Rect(site, 0, 0, 36.576, 36.576)))));
 
-        var detail = (await officer.GetFromJsonAsync<LandDetailDto>($"/api/tenant/land/{land.Id}"))!;
+        var detail = (await officer.GetFromJsonAsync<LandDetailDto>($"/api/land/{land.Id}"))!;
         Assert.Equal(2, detail.Allotments.Count);
         var measured = detail.Allotments.Single(a => a.Id == plot.Id).SurveyedSquareMetres!.Value;
         Assert.Equal(4046.8564224 + measured, detail.AllottedSquareMetres, 1e-6);
@@ -156,7 +155,7 @@ public sealed class LandSurveyTests(ApiFactory api)
 
         var second = await SubmitAsync(officer, land, Rtk(Rect(site, 0, 0, 51, 50)));
         await Read<SurveyDto>(await Sign(officer, second));
-        var detail = (await officer.GetFromJsonAsync<LandDetailDto>($"/api/tenant/land/{land.Id}"))!;
+        var detail = (await officer.GetFromJsonAsync<LandDetailDto>($"/api/land/{land.Id}"))!;
         Assert.Equal(second.Id, detail.Land.SignedSurveyId);
         Assert.Equal(["Signed", "Superseded"], detail.Surveys.Select(s => s.Status).Order());
         Assert.Equal(HttpStatusCode.Conflict, (await Sign(officer, second)).StatusCode);
@@ -171,18 +170,12 @@ public sealed class LandSurveyTests(ApiFactory api)
         Assert.Equal(HttpStatusCode.Forbidden, (await Sign(manager, s)).StatusCode);
 
         var (anyone, _) = await api.NewUserAsync();
-        anyone.InTenant(DemoData.GreenfieldSlug);
-        (await anyone.PostAsJsonAsync("/api/tenant/join", new JoinTenantRequest("Surveyor"))).EnsureSuccessStatusCode();
-        Assert.Equal(HttpStatusCode.Forbidden, (await anyone.GetAsync("/api/tenant/land")).StatusCode);
+        (await anyone.PostAsJsonAsync("/api/join", new JoinRequest("Surveyor"))).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Forbidden, (await anyone.GetAsync("/api/land")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await Sign(anyone, s)).StatusCode);
 
-        // Another ministry's officer can't reach it at all.
-        var other = await StaffAsync("SurveyOfficer", DemoData.OyoSlug);
-        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/tenant/surveys/{s.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await Sign(other, s)).StatusCode);
-
         var officer = await StaffAsync("SurveyOfficer");
-        var returned = await Read<SurveyDto>(await officer.PostAsJsonAsync($"/api/tenant/surveys/{s.Id}/return", new ReturnSurveyRequest("Beacon 2 is missing")));
+        var returned = await Read<SurveyDto>(await officer.PostAsJsonAsync($"/api/surveys/{s.Id}/return", new ReturnSurveyRequest("Beacon 2 is missing")));
         Assert.Equal(("Returned", "Beacon 2 is missing"), (returned.Status, returned.Remarks));
     }
 
@@ -193,7 +186,7 @@ public sealed class LandSurveyTests(ApiFactory api)
         var land = await AddLandAsync(officer);
         var p = Rect(NewSite(), 0, 0, 40, 40);
         async Task<HttpStatusCode> Send(List<SurveyPointDto> pts) =>
-            (await officer.PostAsJsonAsync($"/api/tenant/land/{land.Id}/surveys", Rtk(pts))).StatusCode;
+            (await officer.PostAsJsonAsync($"/api/land/{land.Id}/surveys", Rtk(pts))).StatusCode;
 
         Assert.Equal(HttpStatusCode.BadRequest, await Send([p[0], p[1]]));
         Assert.Equal(HttpStatusCode.BadRequest, await Send([p[0], p[2], p[1], p[3]])); // bow tie
@@ -202,25 +195,24 @@ public sealed class LandSurveyTests(ApiFactory api)
     }
 
     [Fact]
-    public async Task Each_estate_sets_its_own_plot_sizes_and_allots_from_them()
+    public async Task The_company_sets_its_own_plot_sizes_and_allots_from_them()
     {
-        // A new estate starts with 60 ft by 120 ft and its own list.
-        var (estate, auth) = await api.NewUserAsync("Estate Admin");
-        var slug = $"estate-{Guid.NewGuid():N}"[..20];
-        (await (await api.PlatformAdminAsync()).PostAsJsonAsync("/api/tenants", new CreateTenantRequest(slug, "Sizes Estate", "PrivateEstate",
-            new BrandingDto("SIZES", null, "Sizes Ltd", "SE", "Test", "#123456"), DemoData.OyoSlug, auth.User.Email))).EnsureSuccessStatusCode();
-        estate.InTenant(slug);
-        var first = Assert.Single((await estate.GetFromJsonAsync<List<PlotSizeDto>>("/api/tenant/plot-sizes"))!);
+        // A new company starts with 60 ft by 120 ft. This one is on its own, so that other tests keep their sizes.
+        using var fresh = api.NewInstallation("code");
+        var estate = fresh.CreateClient();
+        var admin = await (await estate.PostAsJsonAsync("/api/setup", new SetUpRequest("Sizes Estate", null, "Estate Admin", "sizes@test.local", "08020000001", "Password123", "code"))).ReadAsync<AuthResponse>();
+        estate.DefaultRequestHeaders.Authorization = new("Bearer", admin.AccessToken);
+        var first = Assert.Single((await estate.GetFromJsonAsync<List<PlotSizeDto>>("/api/plot-sizes"))!);
         Assert.Equal(("60 × 120 ft", 60, 120, true), (first.Name, first.WidthFeet, first.DepthFeet, first.IsStandard));
 
         async Task<PlotSizeDto> Add(SavePlotSizeRequest req, string name) =>
-            (await Read<List<PlotSizeDto>>(await estate.PostAsJsonAsync("/api/tenant/plot-sizes", req))).Single(p => p.Name == name);
+            (await Read<List<PlotSizeDto>>(await estate.PostAsJsonAsync("/api/plot-sizes", req))).Single(p => p.Name == name);
         var half = await Add(new(null, 50, 100, null), "50 × 100 ft");
         Assert.Equal(464.5152, half.SquareMetres, 1e-9);
         var corner = await Add(new("Corner piece", null, null, 900), "Corner piece");
 
         var land = await AddLandAsync(estate);
-        async Task<LandDto> AllotSize(Guid? size) => await Read<LandDto>(await estate.PostAsJsonAsync($"/api/tenant/land/{land.Id}/allotments",
+        async Task<LandDto> AllotSize(Guid? size) => await Read<LandDto>(await estate.PostAsJsonAsync($"/api/land/{land.Id}/allotments",
             new CreateAllotmentRequest(Ref("PLOT"), null, new LandSizeDto(2, "Plot"), size)));
         var standard = await AllotSize(null);
         Assert.Equal(1337.803776, standard.AllottedSquareMetres!.Value, 1e-6);
@@ -228,25 +220,23 @@ public sealed class LandSurveyTests(ApiFactory api)
         Assert.Equal(("Corner piece", 1800), (chosen.PlotSizeName, chosen.AllottedSquareMetres));
 
         // Changing sizes moves the whole land's "one plot" but not allotments already made.
-        await Read<List<PlotSizeDto>>(await estate.PostAsync($"/api/tenant/plot-sizes/{half.Id}/standard", null));
-        await Read<List<PlotSizeDto>>(await estate.PutAsJsonAsync($"/api/tenant/plot-sizes/{corner.Id}", new SavePlotSizeRequest("Corner piece", null, null, 1000)));
-        await Read<List<PlotSizeDto>>(await estate.DeleteAsync($"/api/tenant/plot-sizes/{first.Id}"));
-        var detail = (await estate.GetFromJsonAsync<LandDetailDto>($"/api/tenant/land/{land.Id}"))!;
+        await Read<List<PlotSizeDto>>(await estate.PostAsync($"/api/plot-sizes/{half.Id}/standard", null));
+        await Read<List<PlotSizeDto>>(await estate.PutAsJsonAsync($"/api/plot-sizes/{corner.Id}", new SavePlotSizeRequest("Corner piece", null, null, 1000)));
+        await Read<List<PlotSizeDto>>(await estate.DeleteAsync($"/api/plot-sizes/{first.Id}"));
+        var detail = (await estate.GetFromJsonAsync<LandDetailDto>($"/api/land/{land.Id}"))!;
         Assert.Equal(("50 × 100 ft", 464.5152), (detail.Land.PlotSizeName, Math.Round(detail.Land.PlotSquareMetres, 6)));
         Assert.Equal([1337.803776, 1800], detail.Allotments.Select(a => Math.Round(a.AllottedSquareMetres!.Value, 6)).Order());
 
         // The standard can't be removed, names can't repeat, and nonsense is refused.
-        Assert.Equal(HttpStatusCode.Conflict, (await estate.DeleteAsync($"/api/tenant/plot-sizes/{half.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await estate.DeleteAsync($"/api/plot-sizes/{half.Id}")).StatusCode);
         foreach (var bad in new SavePlotSizeRequest[] { new("corner PIECE", null, null, 500), new(null, 50, null, 500), new(null, null, null, null), new(null, null, null, 1), new(null, -60, -120, null) })
-            Assert.Equal(HttpStatusCode.BadRequest, (await estate.PostAsJsonAsync("/api/tenant/plot-sizes", bad)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await estate.PostAsJsonAsync($"/api/tenant/land/{land.Id}/allotments",
+            Assert.Equal(HttpStatusCode.BadRequest, (await estate.PostAsJsonAsync("/api/plot-sizes", bad)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await estate.PostAsJsonAsync($"/api/land/{land.Id}/allotments",
             new CreateAllotmentRequest(Ref("PLOT"), null, new LandSizeDto(1, "Plot"), first.Id))).StatusCode);
 
-        // Other estates are untouched, and can't reach these sizes; staff who are not administrators can only read them.
+        // Staff who are not administrators can only read them.
         var officer = await StaffAsync("SurveyOfficer");
-        Assert.DoesNotContain((await officer.GetFromJsonAsync<List<PlotSizeDto>>("/api/tenant/plot-sizes"))!, p => p.Name == "Corner piece");
-        Assert.Equal(HttpStatusCode.Forbidden, (await officer.PostAsJsonAsync("/api/tenant/plot-sizes", new SavePlotSizeRequest(null, 50, 100, null))).StatusCode);
-        var otherAdmin = (await api.PlatformAdminAsync()).InTenant(DemoData.GreenfieldSlug);
-        Assert.Equal(HttpStatusCode.NotFound, (await otherAdmin.DeleteAsync($"/api/tenant/plot-sizes/{corner.Id}")).StatusCode);
+        Assert.NotEmpty((await officer.GetFromJsonAsync<List<PlotSizeDto>>("/api/plot-sizes"))!);
+        Assert.Equal(HttpStatusCode.Forbidden, (await officer.PostAsJsonAsync("/api/plot-sizes", new SavePlotSizeRequest(null, 50, 100, null))).StatusCode);
     }
 }

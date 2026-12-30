@@ -33,22 +33,20 @@ public sealed record PlanTitle(string? PlanNumber, string? SurveyorName, DateOnl
 /// An existing paper survey plan brought into the app: the scan, and the boundary read from it. It can be corrected
 /// until it is adopted as the land's boundary. It never counts as a title-grade survey.
 /// </summary>
-public sealed class PaperPlan : Entity, ITenantOwned
+public sealed class PaperPlan : Entity
 {
     private readonly List<PlanCorner> _corners = [];
 
     private PaperPlan() { }
 
-    public PaperPlan(Guid tenantId, Guid landUnitId, Guid fileId, Guid importedByUserId, PlanTitle title)
+    public PaperPlan(Guid landUnitId, Guid fileId, Guid importedByUserId, PlanTitle title)
     {
-        TenantId = tenantId;
         LandUnitId = landUnitId;
         FileId = fileId;
         ImportedByUserId = importedByUserId;
         Describe(title);
     }
 
-    public Guid TenantId { get; private set; }
     public Guid LandUnitId { get; private set; }
     public Guid FileId { get; private set; }
     public Guid ImportedByUserId { get; private set; }

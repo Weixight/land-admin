@@ -31,7 +31,7 @@ public static class RoleLabels
     };
 }
 
-/// <summary>What the signed-in person may do in the current estate, to decide which buttons they see.</summary>
+/// <summary>What the signed-in person may do in the company, to decide which buttons they see.</summary>
 public static class Access
 {
     private static bool Any(ApiSession? s, params string[] roles) => s?.Workspace is { } w && roles.Any(w.Roles.Contains);
@@ -164,7 +164,7 @@ public static class Display
     public static (string Icon, string Tone) Look(AuditEntryDto e) => e.Action.Split('.')[0] switch
     {
         "payment" => ("money", "gold"), "allocation" => ("allot", "plum"), "subscriber" => ("people", "plum"), "survey" => ("survey", "teal"), "plan" => ("plan", "teal"),
-        "land" => ("map", "land"), "settings" => ("size", "land"), "reminder" => ("send", "red"), _ => ("team", "slate"),
+        "land" => ("map", "land"), "settings" => ("size", "land"), "company" => ("build", "slate"), "reminder" => ("send", "red"), _ => ("team", "slate"),
     };
 
     public static string Initials(string name)
@@ -187,7 +187,8 @@ public static class Display
 
     private static string Sentence(AuditEntryDto e) => e.Action switch
     {
-        "tenant.created" => "created this estate",
+        "company.set_up" or "tenant.created" => "set the company up",
+        "company.renamed" => $"changed the company's name to {e.Remarks}",
         "member.role_granted" => $"gave someone the {RoleLabels.For(e.Remarks ?? "")} role",
         "member.role_revoked" => $"removed the {RoleLabels.For(e.Remarks ?? "")} role from someone",
         "member.joined" => $"joined as {RoleLabels.For(e.Remarks ?? "")}",

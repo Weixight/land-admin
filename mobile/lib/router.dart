@@ -30,7 +30,7 @@ GoRouter buildRouter(Session session) => GoRouter(
       initialLocation: '/',
       redirect: (context, state) {
         const public = {'/login', '/register'};
-        // Pages any signed-in person may open. The rest are for an estate's staff.
+        // Pages any signed-in person may open. The rest are for the company's staff.
         const personal = {'/', '/my-land', '/verify-phone'};
         final at = state.matchedLocation;
         if (!session.isSignedIn) return public.contains(at) ? null : '/login';

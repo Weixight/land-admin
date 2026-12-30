@@ -3,14 +3,16 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using LandAdmin.Api.Tests;
+using LandAdmin.Client;
 using LandAdmin.Contracts;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LandAdmin.Web.Tests;
 
 [Collection(WebCollection.Name)]
 public sealed class WebTests(WebFactory web)
 {
-    private const string Estate = "greenfield-estate";
     private static int _site;
 
     [Theory]
@@ -43,7 +45,7 @@ public sealed class WebTests(WebFactory web)
         var html = await res.Content.ReadAsStringAsync();
 
         Assert.Equal("/my-land", At(res));
-        Assert.Contains("No estate has a subscriber with the number", html);
+        Assert.Contains("No subscriber has the number", html);
         Assert.Contains("Your phone number is confirmed.", html);
         Assert.DoesNotContain("Confirm your phone number", html);
     }
@@ -67,7 +69,6 @@ public sealed class WebTests(WebFactory web)
         var browser = await SignInAsync(ApiFactory.AdminEmail, ApiFactory.AdminPassword);
         var home = await browser.GetStringAsync("/");
         Assert.Contains("Greenfield Estate", home);
-        Assert.DoesNotContain("Ministry", home); // this app is for private estates
 
         var (_, staff) = await web.Api.NewUserAsync("Estate Manager");
         var team = await TextAsync(await browser.SubmitAsync("/team", "/team/grant", new() { ["Grant.Email"] = staff.User.Email, ["Grant.Role"] = "EstateManager" }));
@@ -76,7 +77,7 @@ public sealed class WebTests(WebFactory web)
         var activity = WebUtility.HtmlDecode(await browser.GetStringAsync("/activity"));
         Assert.Contains("Activity log", activity);
         Assert.Contains("gave someone the Estate manager role", activity);
-        Assert.Contains("Platform administrator", activity);
+        Assert.Contains("Demo administrator", activity);
     }
 
     [Fact]
@@ -93,7 +94,7 @@ public sealed class WebTests(WebFactory web)
         Assert.DoesNotContain("Payments", home);
         var refused = await surveyor.GetAsync("/payments");
         Assert.Equal("/", At(refused));
-        Assert.Contains("Your role in this estate doesn't open that page.", await TextAsync(refused));
+        Assert.Contains("Your role doesn't open that page.", await TextAsync(refused));
         Assert.Equal("/plans/new", At(await surveyor.GetAsync("/plans/new")));
 
         var owner = await StaffAsync("Approver");
@@ -102,7 +103,7 @@ public sealed class WebTests(WebFactory web)
     }
 
     [Theory]
-    [InlineData("EstateManager", "/ /everything /estates /surveys /plans /account /search /allocations /overdue /reports /payments /subscribers /subscribers/new", "/team /activity")]
+    [InlineData("EstateManager", "/ /everything /estates /surveys /plans /account /search /allocations /overdue /reports /payments /subscribers /subscribers/new", "/team /activity /company")]
     [InlineData("Approver", "/ /everything /estates /surveys /plans /account /search /allocations /overdue /reports /payments /subscribers /activity", "/team /payments/new")]
     [InlineData("SurveyOfficer", "/ /everything /estates /surveys /plans /account /search", "/allocations /overdue /reports /subscribers /activity")]
     public async Task Every_page_in_the_menu_opens_for_the_roles_that_have_it(string role, string open, string closed)
@@ -115,7 +116,7 @@ public sealed class WebTests(WebFactory web)
         {
             var to = link.Groups[1].Value;
             if (to == "/" || to.Contains("/css/") || to.Contains("/lib/") || to.EndsWith(".svg", StringComparison.Ordinal) || to.EndsWith(".ico", StringComparison.Ordinal)) continue;
-            Assert.DoesNotContain("Your role in this estate doesn't open that page.", await TextAsync(await browser.GetAsync(WebUtility.HtmlDecode(to))));
+            Assert.DoesNotContain("Your role doesn't open that page.", await TextAsync(await browser.GetAsync(WebUtility.HtmlDecode(to))));
         }
     }
 
@@ -148,8 +149,8 @@ public sealed class WebTests(WebFactory web)
 
         // Two plots to a new subscriber, in monthly payments. A mistake keeps what was entered.
         var land = estate.Split('/')[^1];
-        var admin = (await web.Api.PlatformAdminAsync()).InTenant(Estate);
-        var plots = (await admin.GetFromJsonAsync<LandDetailDto>($"/api/tenant/land/{land}"))!.Allotments;
+        var admin = await web.Api.AdminAsync();
+        var plots = (await admin.GetFromJsonAsync<LandDetailDto>($"/api/land/{land}"))!.Allotments;
         var (_, buyer) = await web.Api.NewUserAsync("Buyer Person");
         var phone = buyer.User.PhoneNumber!;
         var form = new Dictionary<string, string>
@@ -237,7 +238,7 @@ public sealed class WebTests(WebFactory web)
     }
 
     [Fact]
-    public async Task An_administrator_manages_their_estates_plot_sizes()
+    public async Task An_administrator_manages_the_plot_sizes()
     {
         var browser = web.Browser();
         await browser.SubmitAsync("/account/login", "/account/login", new() { ["Email"] = ApiFactory.AdminEmail, ["Password"] = ApiFactory.AdminPassword });
@@ -261,6 +262,39 @@ public sealed class WebTests(WebFactory web)
         Assert.Contains("between 50 and 100,000", html);
     }
 
+    [Fact]
+    public async Task A_new_installation_opens_on_the_setup_page_and_then_belongs_to_one_company()
+    {
+        using var api = web.Api.NewInstallation("open-sesame");
+        using var site = web.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddHttpClient<LandAdminApiClient>().ConfigurePrimaryHttpMessageHandler(() => api.Server.CreateHandler())));
+        HttpClient Browser() => site.CreateClient(new() { AllowAutoRedirect = true, HandleCookies = true });
+        var browser = Browser();
+        foreach (var page in new[] { "/", "/account/login", "/account/register", "/payments" }) Assert.Equal("/setup", At(await browser.GetAsync(page)));
+
+        var form = new Dictionary<string, string>
+        {
+            ["CompanyName"] = "Ọlá Homes", ["LegalName"] = "Ọlá Homes and Land Ltd", ["FullName"] = "Ola Owner", ["Email"] = "ola@test.local", ["PhoneNumber"] = "08030000001", ["Password"] = "Password123", ["Code"] = "guess",
+        };
+        var refused = await TextAsync(await browser.SubmitAsync("/setup", "/setup", form));
+        Assert.Contains("That setup code is not right.", refused);
+        Assert.Contains("Ọlá Homes and Land Ltd", refused); // what they typed is still there
+        form["Code"] = "open-sesame";
+        var res = await browser.SubmitAsync("/setup", "/setup", form);
+        Assert.Equal("/", At(res));
+        Assert.Contains("Ọlá Homes is ready.", await TextAsync(res));
+        Assert.Equal("/team", At(await browser.GetAsync("/team")));
+
+        // It can't be done twice, and everyone sees the company's name before they sign in.
+        var visitor = Browser();
+        Assert.Equal("/account/login", At(await visitor.GetAsync("/setup")));
+        Assert.Contains("Ọlá Homes", await TextAsync(await visitor.GetAsync("/account/login")));
+
+        var renamed = await TextAsync(await browser.SubmitAsync("/company", "/company", new() { ["Name"] = "Ola Estates", ["LegalName"] = "" }));
+        Assert.Contains("The company's details are saved.", renamed);
+        Assert.Contains("Ola Estates", await TextAsync(await visitor.GetAsync("/account/login")));
+        Assert.Contains("changed the company's name to Ola Estates", await TextAsync(await browser.GetAsync("/activity")));
+    }
+
     private static string At(HttpResponseMessage res) => res.RequestMessage!.RequestUri!.AbsolutePath;
     private static async Task<string> TextAsync(HttpResponseMessage res) => WebUtility.HtmlDecode(await res.Content.ReadAsStringAsync());
 
@@ -274,8 +308,8 @@ public sealed class WebTests(WebFactory web)
     private async Task<HttpClient> StaffAsync(string role)
     {
         var (_, person) = await web.Api.NewUserAsync("Staff " + role);
-        var admin = (await web.Api.PlatformAdminAsync()).InTenant(Estate);
-        (await admin.PostAsJsonAsync("/api/tenant/members", new GrantRoleRequest(person.User.Email, role))).EnsureSuccessStatusCode();
+        var admin = await web.Api.AdminAsync();
+        (await admin.PostAsJsonAsync("/api/members", new GrantRoleRequest(person.User.Email, role))).EnsureSuccessStatusCode();
         return await SignInAsync(person.User.Email);
     }
 

@@ -5,6 +5,7 @@ using LandAdmin.Application.Common.Interfaces;
 using LandAdmin.Contracts;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Testcontainers.MsSql;
@@ -14,8 +15,8 @@ namespace LandAdmin.Api.Tests;
 /// <summary>Runs the real API against a throwaway SQL Server 2022 container.</summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    public const string AdminEmail = "platform@test.local";
-    public const string AdminPassword = "PlatformPass1";
+    public const string AdminEmail = "admin@test.local";
+    public const string AdminPassword = "AdminPass1";
 
     private readonly MsSqlContainer _db = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
 
@@ -27,9 +28,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:LandAdmin", _db.GetConnectionString());
         builder.UseSetting("Jwt:SigningKey", "test-signing-key-that-is-long-enough-0123456789");
         builder.UseSetting("Database:MigrateOnStartup", "true");
-        builder.UseSetting("Database:SeedDemoTenants", "true");
-        builder.UseSetting("Database:PlatformAdminEmail", AdminEmail);
-        builder.UseSetting("Database:PlatformAdminPassword", AdminPassword);
+        builder.UseSetting("Database:SeedDemoCompany", "true");
+        builder.UseSetting("Database:DemoAdminEmail", AdminEmail);
+        builder.UseSetting("Database:DemoAdminPassword", AdminPassword);
         builder.UseSetting("RateLimits:AuthPerMinute", "10000");
         builder.ConfigureServices(s =>
         {
@@ -37,6 +38,17 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             s.AddSingleton<ISmsSender>(Sms);
         });
     }
+
+    /// <summary>The address of another, empty database on the same server.</summary>
+    public string NewDatabase() => new SqlConnectionStringBuilder(_db.GetConnectionString()) { InitialCatalog = $"new_{Guid.NewGuid():N}" }.ConnectionString;
+
+    /// <summary>The API as it is for a company that has just had it installed: on its own empty database.</summary>
+    public WebApplicationFactory<Program> NewInstallation(string? setupCode) => WithWebHostBuilder(b =>
+    {
+        b.UseSetting("ConnectionStrings:LandAdmin", NewDatabase());
+        b.UseSetting("Database:SeedDemoCompany", "false");
+        b.UseSetting("Setup:Code", setupCode ?? "");
+    });
 
     public Task InitializeAsync() => _db.StartAsync();
     public new async Task DisposeAsync()
@@ -59,7 +71,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         return (client, auth);
     }
 
-    public async Task<HttpClient> PlatformAdminAsync()
+    public async Task<HttpClient> AdminAsync()
     {
         var client = CreateClient();
         var res = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(AdminEmail, AdminPassword));
@@ -69,13 +81,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         return client;
     }
 
-    /// <summary>A new member of staff with this role in the tenant.</summary>
-    public async Task<HttpClient> StaffAsync(string role, string tenant)
+    /// <summary>A new member of staff with this role.</summary>
+    public async Task<HttpClient> StaffAsync(string role)
     {
         var (client, auth) = await NewUserAsync("Staff " + role);
-        var admin = (await PlatformAdminAsync()).InTenant(tenant);
-        (await admin.PostAsJsonAsync("/api/tenant/members", new GrantRoleRequest(auth.User.Email, role))).EnsureSuccessStatusCode();
-        return client.InTenant(tenant);
+        var admin = await AdminAsync();
+        (await admin.PostAsJsonAsync("/api/members", new GrantRoleRequest(auth.User.Email, role))).EnsureSuccessStatusCode();
+        return client;
     }
 
     private static int _counter;
@@ -107,12 +119,5 @@ public static class HttpExtensions
     {
         Assert.True(res.IsSuccessStatusCode, await res.Content.ReadAsStringAsync());
         return (await res.Content.ReadFromJsonAsync<T>())!;
-    }
-
-    public static HttpClient InTenant(this HttpClient client, string slug)
-    {
-        client.DefaultRequestHeaders.Remove(TenantHeader.Name);
-        client.DefaultRequestHeaders.Add(TenantHeader.Name, slug);
-        return client;
     }
 }

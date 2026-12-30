@@ -46,7 +46,7 @@ void go(WidgetTester tester, String path) => GoRouter.of(tester.element(find.byT
 void main() {
   testWidgets('a plot is measured with a receiver, checked, sent, and kept if the network is down', (tester) async {
     final api = estateApi()
-      ..on('GET', '/api/tenant/land/plot-1/corners', (_) => FakeApi.json({'source': 'Layout', 'corners': [for (var i = 1; i <= 4; i++) {'label': '$i', 'latitude': 7.4, 'longitude': 3.9}]}));
+      ..on('GET', '/api/land/plot-1/corners', (_) => FakeApi.json({'source': 'Layout', 'corners': [for (var i = 1; i <= 4; i++) {'label': '$i', 'latitude': 7.4, 'longitude': 3.9}]}));
     final storage = await openApp(tester, api);
     go(tester, '/land?estate=land-1&plot=plot-1');
     await tester.pumpAndSettle();
@@ -72,15 +72,15 @@ void main() {
     expect(double.parse(measured.split(' ').first), closeTo(668.9, 2));
 
     // No network yet: the survey stays on the phone.
-    api.on('POST', '/api/tenant/land/plot-1/surveys', (_) => throw http.ClientException('offline'));
+    api.on('POST', '/api/land/plot-1/surveys', (_) => throw http.ClientException('offline'));
     await tapLive(tester, 'send');
     expect(find.textContaining('safe on this phone'), findsOneWidget);
     expect(storage.values.keys.where((k) => k.contains('draft.plot-1')), hasLength(1));
 
     Map<String, dynamic>? sent;
-    api.on('POST', '/api/tenant/land/plot-1/surveys', (r) {
+    api.on('POST', '/api/land/plot-1/surveys', (r) {
       sent = jsonDecode(r.body) as Map<String, dynamic>;
-      api.on('GET', '/api/tenant/surveys/${sent!['id']}', (_) => FakeApi.json(_stored(sent!)));
+      api.on('GET', '/api/surveys/${sent!['id']}', (_) => FakeApi.json(_stored(sent!)));
       return FakeApi.json(_stored(sent!));
     });
     await tapLive(tester, 'send');
@@ -139,7 +139,7 @@ void main() {
   testWidgets('phone GPS leads near a corner but never says to place the beacon', (tester) async {
     var latitude = 7.399;
     final api = estateApi()
-      ..on('GET', '/api/tenant/land/plot-1/corners',
+      ..on('GET', '/api/land/plot-1/corners',
           (_) => FakeApi.json({'source': 'Survey', 'corners': [for (var i = 0; i < 4; i++) {'label': '${i + 1}', 'latitude': 7.4, 'longitude': 3.9}]}));
     await openApp(tester, api, gps: FakePhoneGps(() => latitude));
     go(tester, '/land?estate=land-1&plot=plot-1');
@@ -167,13 +167,13 @@ void main() {
         };
     final photo = Uint8List.fromList(File('test/survey/plan.png').readAsBytesSync());
     final api = estateApi()
-      ..on('POST', '/api/tenant/files', (_) => FakeApi.json({'id': 'file-1'}, 201))
-      ..on('POST', '/api/tenant/land/land-1/plans', (_) => FakeApi.json(plan(), 201))
-      ..on('GET', '/api/tenant/plans/plan-1', (_) => FakeApi.json(plan()))
-      ..on('GET', '/api/tenant/plans/plan-1/file', (_) => http.Response.bytes(photo, 200, headers: {'content-type': 'image/png'}))
-      ..on('POST', '/api/tenant/plans/plan-1/boundary/preview', (_) => FakeApi.json(plan(area: 25200)))
-      ..on('PUT', '/api/tenant/plans/plan-1/title', (_) => FakeApi.json(plan()))
-      ..on('PUT', '/api/tenant/plans/plan-1/boundary', (r) {
+      ..on('POST', '/api/files', (_) => FakeApi.json({'id': 'file-1'}, 201))
+      ..on('POST', '/api/land/land-1/plans', (_) => FakeApi.json(plan(), 201))
+      ..on('GET', '/api/plans/plan-1', (_) => FakeApi.json(plan()))
+      ..on('GET', '/api/plans/plan-1/file', (_) => http.Response.bytes(photo, 200, headers: {'content-type': 'image/png'}))
+      ..on('POST', '/api/plans/plan-1/boundary/preview', (_) => FakeApi.json(plan(area: 25200)))
+      ..on('PUT', '/api/plans/plan-1/title', (_) => FakeApi.json(plan()))
+      ..on('PUT', '/api/plans/plan-1/boundary', (r) {
         saved = jsonDecode(r.body) as Map<String, dynamic>;
         return FakeApi.json(plan(area: 25200));
       });

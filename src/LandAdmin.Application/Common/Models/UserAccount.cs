@@ -10,7 +10,6 @@ public sealed record UserAccount(
     string? PhoneNumber,
     bool PhoneConfirmed,
     KycStatus KycStatus,
-    bool IsPlatformAdmin,
     DateTimeOffset? LockoutEnd)
 {
     public bool IsLockedOut(DateTimeOffset now) => LockoutEnd is { } end && end > now;

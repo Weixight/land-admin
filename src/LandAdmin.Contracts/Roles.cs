@@ -1,6 +1,6 @@
 namespace LandAdmin.Contracts;
 
-/// <summary>Role names as they travel over the API. Mirrors LandAdmin.Domain.Tenancy.TenantRole.</summary>
+/// <summary>Role names as they travel over the API. Mirrors LandAdmin.Domain.Companies.CompanyRole.</summary>
 public static class RoleNames
 {
     public const string Citizen = "Citizen";

@@ -9,7 +9,6 @@ class UserProfile {
     required this.phoneNumber,
     required this.phoneConfirmed,
     required this.kycStatus,
-    required this.isPlatformAdmin,
   });
 
   final String id;
@@ -18,7 +17,6 @@ class UserProfile {
   final String? phoneNumber;
   final bool phoneConfirmed;
   final String kycStatus;
-  final bool isPlatformAdmin;
 
   String get firstName => fullName.trim().split(RegExp(r'\s+')).first;
 
@@ -29,7 +27,6 @@ class UserProfile {
         phoneNumber: j['phoneNumber'] as String?,
         phoneConfirmed: j['phoneConfirmed'] as bool,
         kycStatus: j['kycStatus'] as String,
-        isPlatformAdmin: j['isPlatformAdmin'] as bool,
       );
 
   Map<String, dynamic> toJson() => {
@@ -39,7 +36,6 @@ class UserProfile {
         'phoneNumber': phoneNumber,
         'phoneConfirmed': phoneConfirmed,
         'kycStatus': kycStatus,
-        'isPlatformAdmin': isPlatformAdmin,
       };
 }
 
@@ -69,96 +65,30 @@ class AuthResponse {
       };
 }
 
-class Branding {
-  const Branding({
-    required this.appName,
-    required this.governmentName,
-    required this.agencyName,
-    required this.seal,
-    required this.tagline,
-    required this.primaryColor,
-  });
-
-  final String appName;
-  final String? governmentName;
-  final String agencyName;
-  final String seal;
-  final String tagline;
-
-  /// Hex colour such as #0B6B3A.
-  final String primaryColor;
-
-  factory Branding.fromJson(Map<String, dynamic> j) => Branding(
-        appName: j['appName'] as String,
-        governmentName: j['governmentName'] as String?,
-        agencyName: j['agencyName'] as String,
-        seal: j['seal'] as String,
-        tagline: j['tagline'] as String,
-        primaryColor: j['primaryColor'] as String,
-      );
-
-  Map<String, dynamic> toJson() => {
-        'appName': appName,
-        'governmentName': governmentName,
-        'agencyName': agencyName,
-        'seal': seal,
-        'tagline': tagline,
-        'primaryColor': primaryColor,
-      };
-}
-
-class Tenant {
-  const Tenant({required this.id, required this.slug, required this.name, required this.kind, required this.branding, this.parentStateSlug});
-
-  final String id;
-  final String slug;
-  final String name;
-
-  /// StateMinistry or PrivateEstate.
-  final String kind;
-  final Branding branding;
-  final String? parentStateSlug;
-
-  bool get isEstate => kind == 'PrivateEstate';
-
-  factory Tenant.fromJson(Map<String, dynamic> j) => Tenant(
-        id: j['id'] as String,
-        slug: j['slug'] as String,
-        name: j['name'] as String,
-        kind: j['kind'] as String,
-        branding: Branding.fromJson(j['branding'] as Map<String, dynamic>),
-        parentStateSlug: j['parentStateSlug'] as String?,
-      );
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'slug': slug,
-        'name': name,
-        'kind': kind,
-        'branding': branding.toJson(),
-        'parentStateSlug': parentStateSlug,
-      };
-}
-
-/// A tenant the signed-in person belongs to, with their roles there.
+/// The company, with the roles the signed-in person holds in it.
 class Workspace {
-  const Workspace({required this.tenant, required this.roles});
+  const Workspace({required this.company, required this.roles});
 
-  final Tenant tenant;
+  /// The company's name.
+  final String company;
   final List<String> roles;
 
   bool hasRole(String role) => roles.contains(role);
   bool hasAnyRole(List<String> any) => any.any(roles.contains);
 
-  /// This app is for private estates. A person's other workspaces belong to other apps.
-  bool get isEstateStaff => tenant.isEstate && hasAnyRole(Roles.staff);
+  /// Someone without a staff role is a subscriber, who sees only their own land.
+  bool get isStaff => hasAnyRole(Roles.staff);
 
   factory Workspace.fromJson(Map<String, dynamic> j) => Workspace(
-        tenant: Tenant.fromJson(j['tenant'] as Map<String, dynamic>),
+        // A phone signed in before the app belonged to one company still holds the old name for it.
+        company: ((j['company'] ?? j['tenant']) as Map<String, dynamic>)['name'] as String,
         roles: (j['roles'] as List).cast<String>(),
       );
 
-  Map<String, dynamic> toJson() => {'tenant': tenant.toJson(), 'roles': roles};
+  Map<String, dynamic> toJson() => {
+        'company': {'name': company},
+        'roles': roles,
+      };
 }
 
 class Member {

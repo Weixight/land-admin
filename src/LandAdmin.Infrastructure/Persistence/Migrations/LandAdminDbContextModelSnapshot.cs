@@ -52,14 +52,77 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
-                    b.Property<Guid?>("TenantId")
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.ToTable("audit_entries", (string)null);
+                });
+
+            modelBuilder.Entity("LandAdmin.Domain.Companies.Company", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("LegalName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<byte>("OnlyOne")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint")
+                        .HasDefaultValue((byte)1);
+
+                    b.Property<Guid>("StandardPlotSizeId")
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId", "CreatedAt");
+                    b.HasIndex("OnlyOne")
+                        .IsUnique();
 
-                    b.ToTable("audit_entries", (string)null);
+                    b.ToTable("companies", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_companies_OnlyOne", "[OnlyOne] = 1");
+                        });
+                });
+
+            modelBuilder.Entity("LandAdmin.Domain.Companies.CompanyMembership", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("GrantedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Role")
+                        .IsUnique();
+
+                    b.ToTable("company_memberships", (string)null);
                 });
 
             modelBuilder.Entity("LandAdmin.Domain.Files.StoredFile", b =>
@@ -88,15 +151,10 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<Guid>("UploadedByUserId")
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("TenantId");
 
                     b.HasIndex("UploadedByUserId");
 
@@ -264,9 +322,6 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<double>("WestLongitude")
                         .HasColumnType("float");
 
@@ -276,9 +331,7 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("LandUnitId");
 
-                    b.HasIndex("TenantId", "LandUnitId");
-
-                    b.HasIndex("TenantId", "Status", "SouthLatitude", "NorthLatitude");
+                    b.HasIndex("Status", "SouthLatitude", "NorthLatitude");
 
                     b.ToTable("boundary_surveys", (string)null);
                 });
@@ -359,9 +412,6 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                     b.Property<double?>("StatedSquareMetres")
                         .HasColumnType("float");
 
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<string>("Use")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
@@ -374,10 +424,10 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ParentId");
 
-                    b.HasIndex("SignedSurveyId");
-
-                    b.HasIndex("TenantId", "Reference")
+                    b.HasIndex("Reference")
                         .IsUnique();
+
+                    b.HasIndex("SignedSurveyId");
 
                     b.ToTable("land_units", (string)null);
                 });
@@ -455,9 +505,6 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.HasKey("Id");
 
                     b.HasIndex("FileId")
@@ -466,8 +513,6 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                     b.HasIndex("ImportedByUserId");
 
                     b.HasIndex("LandUnitId");
-
-                    b.HasIndex("TenantId", "LandUnitId");
 
                     b.ToTable("paper_plans", (string)null);
                 });
@@ -529,18 +574,15 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("SubscriberId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.HasKey("Id");
 
-                    b.HasIndex("SubscriberId");
-
-                    b.HasIndex("TenantId", "FileNumber")
+                    b.HasIndex("FileNumber")
                         .IsUnique()
                         .HasFilter("[FileNumber] IS NOT NULL");
 
-                    b.HasIndex("TenantId", "Status");
+                    b.HasIndex("Status");
+
+                    b.HasIndex("SubscriberId");
 
                     b.ToTable("allocations", (string)null);
                 });
@@ -586,9 +628,6 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<string>("VoidReason")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -605,11 +644,11 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("EvidenceFileId");
 
+                    b.HasIndex("PaidOn");
+
                     b.HasIndex("RecordedByUserId");
 
-                    b.HasIndex("TenantId", "PaidOn");
-
-                    b.HasIndex("TenantId", "Reference");
+                    b.HasIndex("Reference");
 
                     b.ToTable("payments", (string)null);
                 });
@@ -662,96 +701,17 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.HasKey("Id");
 
-                    b.HasIndex("Phone");
-
-                    b.HasIndex("TenantId", "FileNumber")
+                    b.HasIndex("FileNumber")
                         .IsUnique()
                         .HasFilter("[FileNumber] IS NOT NULL");
 
-                    b.HasIndex("TenantId", "Name");
+                    b.HasIndex("Name");
+
+                    b.HasIndex("Phone");
 
                     b.ToTable("subscribers", (string)null);
-                });
-
-            modelBuilder.Entity("LandAdmin.Domain.Tenancy.Tenant", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<Guid?>("ParentStateTenantId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("Slug")
-                        .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("nvarchar(40)");
-
-                    b.Property<Guid>("StandardPlotSizeId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ParentStateTenantId");
-
-                    b.HasIndex("Slug")
-                        .IsUnique();
-
-                    b.ToTable("tenants", (string)null);
-                });
-
-            modelBuilder.Entity("LandAdmin.Domain.Tenancy.TenantMembership", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<Guid?>("GrantedByUserId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("Role")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UserId");
-
-                    b.HasIndex("TenantId", "UserId", "Role")
-                        .IsUnique();
-
-                    b.ToTable("tenant_memberships", (string)null);
                 });
 
             modelBuilder.Entity("LandAdmin.Infrastructure.Identity.AppUser", b =>
@@ -781,9 +741,6 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
-
-                    b.Property<bool>("IsPlatformAdmin")
-                        .HasColumnType("bit");
 
                     b.Property<string>("KycStatus")
                         .IsRequired()
@@ -971,14 +928,55 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("LandAdmin.Domain.Companies.Company", b =>
+                {
+                    b.OwnsMany("LandAdmin.Domain.Land.PlotSize", "PlotSizes", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<Guid>("CompanyId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<double?>("DepthFeet")
+                                .HasColumnType("float");
+
+                            b1.Property<string>("Name")
+                                .IsRequired()
+                                .HasMaxLength(60)
+                                .HasColumnType("nvarchar(60)");
+
+                            b1.Property<double>("SquareMetres")
+                                .HasColumnType("float");
+
+                            b1.Property<double?>("WidthFeet")
+                                .HasColumnType("float");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("CompanyId", "Name")
+                                .IsUnique();
+
+                            b1.ToTable("plot_sizes", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("CompanyId");
+                        });
+
+                    b.Navigation("PlotSizes");
+                });
+
+            modelBuilder.Entity("LandAdmin.Domain.Companies.CompanyMembership", b =>
+                {
+                    b.HasOne("LandAdmin.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LandAdmin.Domain.Files.StoredFile", b =>
                 {
-                    b.HasOne("LandAdmin.Domain.Tenancy.Tenant", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.HasOne("LandAdmin.Infrastructure.Identity.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UploadedByUserId")
@@ -1015,12 +1013,6 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                     b.HasOne("LandAdmin.Domain.Land.LandUnit", null)
                         .WithMany()
                         .HasForeignKey("LandUnitId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("LandAdmin.Domain.Tenancy.Tenant", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -1101,12 +1093,6 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("SignedSurveyId")
                         .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("LandAdmin.Domain.Tenancy.Tenant", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("LandAdmin.Domain.Land.PaperPlan", b =>
@@ -1126,12 +1112,6 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                     b.HasOne("LandAdmin.Domain.Land.LandUnit", null)
                         .WithMany()
                         .HasForeignKey("LandUnitId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("LandAdmin.Domain.Tenancy.Tenant", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -1170,12 +1150,6 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                     b.HasOne("LandAdmin.Domain.Sales.Subscriber", null)
                         .WithMany()
                         .HasForeignKey("SubscriberId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("LandAdmin.Domain.Tenancy.Tenant", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -1229,12 +1203,6 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("LandAdmin.Domain.Tenancy.Tenant", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.OwnsOne("LandAdmin.Domain.Sales.Payer", "Payer", b1 =>
                         {
                             b1.Property<Guid>("PaymentId")
@@ -1280,124 +1248,6 @@ namespace LandAdmin.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Payer")
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("LandAdmin.Domain.Sales.Subscriber", b =>
-                {
-                    b.HasOne("LandAdmin.Domain.Tenancy.Tenant", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("LandAdmin.Domain.Tenancy.Tenant", b =>
-                {
-                    b.HasOne("LandAdmin.Domain.Tenancy.Tenant", null)
-                        .WithMany()
-                        .HasForeignKey("ParentStateTenantId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.OwnsMany("LandAdmin.Domain.Land.PlotSize", "PlotSizes", b1 =>
-                        {
-                            b1.Property<Guid>("Id")
-                                .HasColumnType("uniqueidentifier");
-
-                            b1.Property<double?>("DepthFeet")
-                                .HasColumnType("float");
-
-                            b1.Property<string>("Name")
-                                .IsRequired()
-                                .HasMaxLength(60)
-                                .HasColumnType("nvarchar(60)");
-
-                            b1.Property<double>("SquareMetres")
-                                .HasColumnType("float");
-
-                            b1.Property<Guid>("TenantId")
-                                .HasColumnType("uniqueidentifier");
-
-                            b1.Property<double?>("WidthFeet")
-                                .HasColumnType("float");
-
-                            b1.HasKey("Id");
-
-                            b1.HasIndex("TenantId", "Name")
-                                .IsUnique();
-
-                            b1.ToTable("plot_sizes", (string)null);
-
-                            b1.WithOwner()
-                                .HasForeignKey("TenantId");
-                        });
-
-                    b.OwnsOne("LandAdmin.Domain.Tenancy.TenantBranding", "Branding", b1 =>
-                        {
-                            b1.Property<Guid>("TenantId")
-                                .HasColumnType("uniqueidentifier");
-
-                            b1.Property<string>("AgencyName")
-                                .IsRequired()
-                                .HasMaxLength(160)
-                                .HasColumnType("nvarchar(160)")
-                                .HasColumnName("brand_agency_name");
-
-                            b1.Property<string>("AppName")
-                                .IsRequired()
-                                .HasMaxLength(60)
-                                .HasColumnType("nvarchar(60)")
-                                .HasColumnName("brand_app_name");
-
-                            b1.Property<string>("GovernmentName")
-                                .HasMaxLength(120)
-                                .HasColumnType("nvarchar(120)")
-                                .HasColumnName("brand_government_name");
-
-                            b1.Property<string>("PrimaryColor")
-                                .IsRequired()
-                                .HasMaxLength(9)
-                                .HasColumnType("nvarchar(9)")
-                                .HasColumnName("brand_primary_color");
-
-                            b1.Property<string>("Seal")
-                                .IsRequired()
-                                .HasMaxLength(8)
-                                .HasColumnType("nvarchar(8)")
-                                .HasColumnName("brand_seal");
-
-                            b1.Property<string>("Tagline")
-                                .IsRequired()
-                                .HasMaxLength(200)
-                                .HasColumnType("nvarchar(200)")
-                                .HasColumnName("brand_tagline");
-
-                            b1.HasKey("TenantId");
-
-                            b1.ToTable("tenants");
-
-                            b1.WithOwner()
-                                .HasForeignKey("TenantId");
-                        });
-
-                    b.Navigation("Branding")
-                        .IsRequired();
-
-                    b.Navigation("PlotSizes");
-                });
-
-            modelBuilder.Entity("LandAdmin.Domain.Tenancy.TenantMembership", b =>
-                {
-                    b.HasOne("LandAdmin.Domain.Tenancy.Tenant", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("LandAdmin.Infrastructure.Identity.AppUser", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

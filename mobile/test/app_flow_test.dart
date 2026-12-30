@@ -80,11 +80,11 @@ void main() {
   testWidgets('a free plot is allotted to a new subscriber on a payment plan', (tester) async {
     Map<String, dynamic>? person, sale;
     final api = estateApi()
-      ..on('POST', '/api/tenant/subscribers', (r) {
+      ..on('POST', '/api/subscribers', (r) {
         person = body(r);
         return FakeApi.json({'id': 'su-2', 'name': 'Ngozi Sample', 'phone': '+2348000000009', 'email': null, 'address': null, 'nextOfKinName': null, 'nextOfKinPhone': null, 'parcelCount': 0, 'squareMetres': 0, 'balance': 0, 'overdue': 0}, 201);
       })
-      ..on('POST', '/api/tenant/allocations', (r) {
+      ..on('POST', '/api/allocations', (r) {
         sale = body(r);
         return FakeApi.json(allocation, 201);
       });
@@ -110,7 +110,7 @@ void main() {
   testWidgets('a payment by someone else keeps their details, and a repeat of a reference must be confirmed', (tester) async {
     final sent = <Map<String, dynamic>>[];
     final api = estateApi()
-      ..on('POST', '/api/tenant/allocations/al-1/payments', (r) {
+      ..on('POST', '/api/allocations/al-1/payments', (r) {
         sent.add(body(r));
         return sent.last['allowRepeatedReference'] == true
             ? FakeApi.json(payment, 201)
@@ -146,13 +146,14 @@ void main() {
     expect(find.text('Spouse'), findsOneWidget);
   });
 
-  testWidgets('someone who works for no estate sees only their own land', (tester) async {
+  testWidgets('someone who does not work for the company sees only their own land', (tester) async {
     final api = FakeApi()
-      ..on('GET', '/api/me/workspaces', (_) => FakeApi.json([]))
-      ..on('GET', '/api/me/estates', (_) => FakeApi.json([]));
+      ..on('GET', '/api/me/workspace', (_) => FakeApi.json(workspace([])))
+      ..on('GET', '/api/my-land', (_) => FakeApi.json({'title': 'Not found'}, 404));
     await openApp(tester, api);
     expect(byKey('tab-0'), findsNothing);
-    expect(api.requests.where((r) => r.url.path.startsWith('/api/tenant/')), isEmpty);
+    expect(find.textContaining('No land is held for the number'), findsOneWidget);
+    expect(api.requests.map((r) => r.url.path).toSet(), {'/api/me/workspace', '/api/my-land'});
   });
 
   testWidgets('Home leads to what is waiting', (tester) async {
@@ -181,8 +182,8 @@ void main() {
       const words = 'Dear Bello Sample, NGN 400,000 is late.';
       Object reminder([String? at]) => {'phone': '+2348000000002', 'message': words, 'canSend': connected, 'remindedAt': at};
       final api = estateApi()
-        ..on('GET', '/api/tenant/allocations/al-1/reminder', (_) => FakeApi.json(reminder()))
-        ..on('POST', '/api/tenant/allocations/al-1/reminder', (_) {
+        ..on('GET', '/api/allocations/al-1/reminder', (_) => FakeApi.json(reminder()))
+        ..on('POST', '/api/allocations/al-1/reminder', (_) {
           sent++;
           return FakeApi.json(reminder('2026-12-29T10:00:00Z'));
         });

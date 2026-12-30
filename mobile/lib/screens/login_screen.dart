@@ -17,7 +17,23 @@ class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false;
-  String? _error;
+  String? _error, _company;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCompany();
+  }
+
+  /// Signing in works without the name, so a failure here is not worth a message.
+  Future<void> _nameCompany() async {
+    try {
+      final name = await context.read<ApiClient>().companyName();
+      if (mounted) setState(() => _company = name);
+    } on ApiException {
+      return;
+    }
+  }
 
   Future<void> _signIn() async {
     if (_email.text.trim().isEmpty || _password.text.isEmpty) return setState(() => _error = 'Enter your email and password.');
@@ -57,8 +73,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 14, children: [
-                    Row(spacing: 12, children: [const Mark(size: 34), Expanded(child: Text('Land Admin', style: Type.h1.copyWith(color: Colors.white)))]),
-                    const Text('Your estate\'s land, subscribers and payments, on the site and in the office.', style: TextStyle(color: Color(0xFFDCCBE4))),
+                    Row(spacing: 12, children: [const Mark(size: 34), Expanded(child: Text(_company ?? 'Land Admin', style: Type.h1.copyWith(color: Colors.white)))]),
+                    const Text('Land, subscribers and payments, on the site and in the office.', style: TextStyle(color: Color(0xFFDCCBE4))),
                     const Text('Email', style: label),
                     Semantics(label: 'Email', child: TextField(key: const Key('email'), controller: _email, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email])),
                     const Text('Password', style: label),

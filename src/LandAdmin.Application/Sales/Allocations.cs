@@ -2,7 +2,6 @@ using LandAdmin.Application.Audit;
 using LandAdmin.Application.Common;
 using LandAdmin.Application.Common.Interfaces;
 using LandAdmin.Application.Common.Models;
-using LandAdmin.Application.Common.Tenancy;
 using LandAdmin.Application.Land;
 using LandAdmin.Contracts;
 using LandAdmin.Domain.Land;
@@ -13,7 +12,7 @@ namespace LandAdmin.Application.Sales;
 
 /// <summary>Gives land to subscribers: reserve it, confirm the allotment, or cancel and free it.</summary>
 public sealed class Allocations(
-    IApplicationDbContext db, ITenantContext tenant, ICurrentUser current, LandRegister register, AuditLog audit, TimeProvider clock)
+    IApplicationDbContext db, ICurrentUser current, LandRegister register, AuditLog audit, TimeProvider clock)
 {
     private const int MaxParcels = 200;
 
@@ -53,9 +52,8 @@ public sealed class Allocations(
 
     public async Task<Result<AllocationDto>> ReserveAsync(CreateAllocationRequest req, CancellationToken ct)
     {
-        if (tenant.TenantId is not { } tenantId) return Error.BadRequest($"This call needs the {TenantHeader.Name} header.");
         var subscriber = await db.Subscribers.AsNoTracking().FirstOrDefaultAsync(s => s.Id == req.SubscriberId, ct);
-        if (subscriber is null) return Error.Validation("subscriberId", "Choose a subscriber of this estate.");
+        if (subscriber is null) return Error.Validation("subscriberId", "Choose a subscriber from the list.");
         if (req.Parcels is not { Count: >= 1 and <= MaxParcels }) return Error.Validation("parcels", $"Choose 1 to {MaxParcels} pieces of land.");
         if (req.Parcels.Select(p => p.LandId).Distinct().Count() != req.Parcels.Count) return Error.Validation("parcels", "The same land is listed twice.");
         if (!req.Parcels.All(p => Money.IsValid(p.Price))) return Error.Validation("parcels", "Give each price in naira, zero or more, with up to two decimals.");
@@ -75,7 +73,7 @@ public sealed class Allocations(
         Allocation allocation;
         try
         {
-            allocation = new Allocation(tenantId, subscriber.Id, file, req.AgreedOn ?? clock.Today(), req.Parcels.Select(p => (lands[p.LandId], p.Price)),
+            allocation = new Allocation(subscriber.Id, file, req.AgreedOn ?? clock.Today(), req.Parcels.Select(p => (lands[p.LandId], p.Price)),
                 req.FirstPayment, req.Months);
         }
         catch (InvalidOperationException e)

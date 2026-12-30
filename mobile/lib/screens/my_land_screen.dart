@@ -20,7 +20,7 @@ class MyLandScreen extends StatefulWidget {
 }
 
 class _MyLandScreenState extends State<MyLandScreen> {
-  List<({String estate, MyAllocation land})>? _mine;
+  List<MyAllocation>? _mine;
   int _open = 0;
   String? _error;
 
@@ -35,7 +35,7 @@ class _MyLandScreenState extends State<MyLandScreen> {
       final found = await context.read<ApiClient>().myLand();
       if (!mounted) return;
       setState(() {
-        _mine = [for (final e in found) for (final l in e.land) (estate: e.estate, land: l)];
+        _mine = found;
         _open = 0;
         _error = null;
       });
@@ -58,20 +58,20 @@ class _MyLandScreenState extends State<MyLandScreen> {
           const Text('My land', style: Type.h1),
           Problem(_error),
           if (!user.phoneConfirmed) ...[
-            const Text('Your estate has your phone number on its records. Confirm yours to see the land it holds for you.'),
+            const Text('The company has your phone number on its records. Confirm yours to see the land it holds for you.'),
             FilledButton(onPressed: () => context.push('/verify-phone'), child: const Text('Confirm my number')),
           ] else if (mine == null && _error == null)
             const LinearProgressIndicator()
           else if (mine != null)
-            Text('No estate holds land for the number ${user.phoneNumber}. If you bought land, ask the estate to check the number on your record. '
-                'If you work for an estate, ask its administrator to add ${user.email} to the team.'),
+            Text('No land is held for the number ${user.phoneNumber}. If you bought land, ask the office to check the number on your record. '
+                'If you work here, ask the administrator to add ${user.email} to the team.'),
           if (_error != null) FilledButton(onPressed: _load, child: const Text('Try again')),
           ?leave,
         ]),
       );
     }
 
-    final (:estate, :land) = mine[_open];
+    final land = mine[_open];
     final a = land.allocation;
     final ids = {for (final p in a.parcels) p.landId};
     return Scaffold(
@@ -93,12 +93,12 @@ class _MyLandScreenState extends State<MyLandScreen> {
               if (mine.length > 1)
                 Pick('Your land',
                     value: _open,
-                    options: {for (final (i, m) in mine.indexed) i: '${parcelNames(m.land.allocation.parcels)}, ${m.land.allocation.parcels.first.estateName}'},
+                    options: {for (final (i, m) in mine.indexed) i: '${parcelNames(m.allocation.parcels)}, ${m.allocation.parcels.first.estateName}'},
                     onChanged: (i) => setState(() => _open = i ?? 0)),
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(parcelNames(a.parcels), style: Type.h1),
                 const SizedBox(height: 4),
-                Text('${a.parcels.first.estateName}, ${sizeOf(a.squareMetres)}. ${a.status == 'Allotted' ? 'Allotted to you' : 'Reserved for you'} by $estate.'),
+                Text('${a.parcels.first.estateName}, ${sizeOf(a.squareMetres)}. ${a.status == 'Allotted' ? 'Allotted to you' : 'Reserved for you'}.'),
               ]),
               Container(
                 padding: const EdgeInsets.all(18),

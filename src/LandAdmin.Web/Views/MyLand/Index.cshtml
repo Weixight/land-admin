@@ -1,4 +1,4 @@
-@model IReadOnlyList<(TenantDto Estate, MyLandDto Land)>
+@model MyLandDto?
 @{
     ViewData["Title"] = "My land";
     var session = ViewData[nameof(ApiSession)] as ApiSession;
@@ -7,22 +7,22 @@
 }
 <main class="page">
     <partial name="_Title" model='("pin", "land", "My land", "The land held in your name, and what has been paid for it.")' />
-    @if (!user.PhoneConfirmed)
+    @if (Model is null && !user.PhoneConfirmed)
     {
-        <div class="card pad stack formcard" style="align-items: flex-start"><h2>Confirm your phone number</h2><p>Your estate has your phone number on its records. Confirm yours to see the land it holds for you.</p><a class="btn" asp-controller="Account" asp-action="VerifyPhone">Confirm my number</a></div>
+        <div class="card pad stack formcard" style="align-items: flex-start"><h2>Confirm your phone number</h2><p>The company has your phone number on its records. Confirm yours to see the land it holds for you.</p><a class="btn" asp-controller="Account" asp-action="VerifyPhone">Confirm my number</a></div>
     }
-    else if (Model.Count == 0)
+    else if (Model is null)
     {
-        <div class="card pad formcard"><p>No estate has a subscriber with the number @user.PhoneNumber. If you bought land, ask the estate to check the number on your record. If you work for an estate, ask its administrator to add @user.Email to the team.</p></div>
+        <div class="card pad formcard"><p>No subscriber has the number @user.PhoneNumber. If you bought land, ask the office to check the number on your record. If you work here, ask the administrator to add @user.Email to the team.</p></div>
     }
-    @foreach (var (estate, land) in Model)
+    @if (Model is not null)
     {
-        <section class="stack"><h2>@estate.Name</h2>
-        @if (land.Allocations.Count == 0)
+        <section class="stack">
+        @if (Model.Allocations.Count == 0)
         {
-            <p class="mute">No land is held for you here now.</p>
+            <p class="mute">No land is held for you now.</p>
         }
-        @foreach (var x in land.Allocations)
+        @foreach (var x in Model.Allocations)
         {
             var a = x.Allocation;
             var mine = a.Parcels.Select(p => p.LandId).ToList();
